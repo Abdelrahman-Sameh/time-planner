@@ -11,7 +11,7 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Firebase stays as the second way | It worked and is instant. Removing it would cut off devices that still use it. Its scripts load only when it is used. |
 | A clash is merged, not refused | The same merge as before: the newer plan wins, and ticks, comments and notes count one by one. |
 | New repository `time-planner` with a clean history | The app plans anything, not only study, and a public repository should start without old drafts. Sites of one account share browser storage, so plans appear at the new address by themselves. |
-| Hosting stays on GitHub Pages | Free for a public repository and nothing to run. The repository holds only code; plans never go into it. |
+| Hosting stays on GitHub Pages, in a public repository | Free and nothing to run. A private repository would need a paid plan, and the site would be public even then. The repository holds only code; plans never go into it. |
 | With Firebase there is no login; the room ID is the secret | Simplest option for personal use. The room ID must be long and random. |
 | Prayer times are calculated and always kept free | Fixed times are wrong within weeks. Requested as a rule that cannot be switched off by accident, so the only off switch is in the plan file. Calculated locally, so it works offline and shares no location. |
 | Stories only group tasks | Big goals can be split into steps without the scheduler knowing about stories. |

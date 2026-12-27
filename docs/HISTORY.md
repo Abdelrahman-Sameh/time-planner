@@ -61,6 +61,12 @@ Compared with keeping the data encrypted in a private repository, Firebase was w
 
 The steps for such a move are in [OPERATIONS](OPERATIONS.md#move-to-another-repository-or-name).
 
+## 11. Documentation and a privacy check (27 December)
+
+- Wrote this folder, and a script that compares the live site with the commit.
+- Read every public file once more. Examples, tests and defaults use neutral hours, dates and city, and a script builds the example.
+- Decided that the app's repository stays public and the plans' repository private.
+
 ## Where it stands
 
 Live, free, used on a computer and a phone. Open points are in [DECISIONS](DECISIONS.md#known-limits).

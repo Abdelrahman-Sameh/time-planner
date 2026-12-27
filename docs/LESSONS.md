@@ -39,10 +39,12 @@ Other rules that paid off:
 
 ## Hosting on GitHub Pages
 
-- Free for public repositories. Keep code and data in separate repositories.
+- Free for public repositories only. Making the app's repository private takes the site down. Keep code and data in separate repositories, so the data can be private.
 - **All `OWNER.github.io/NAME` sites share one browser storage.** Prefix every key, load no third-party code, never clear storage that is not yours. It also means data follows the app to a new name.
 - iPhone: Safari and a Home Screen app have separate storage. Do the setup inside the Home Screen app.
 - Commits publish the author's email address. Set the `noreply` address before the first push.
+- Before each push, read the examples, tests and documents too. A search for emails, keys and links does not find someone's real hours, city or habits. Build examples with a script that replaces them.
+- What was pushed once stays in the history. Checking before the first push is much cheaper than cleaning up afterwards.
 - After a deployment, compare the live files with the commit. The page can answer while still serving the old version, and a site that was taken down can answer from a cache for about ten minutes.
 - Serve the network first and the cache second, or users keep seeing the old version.
 - Firebase's 30-day limit applies only to its test-mode rules. Look at the rules before warning about a deadline.

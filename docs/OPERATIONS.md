@@ -14,6 +14,8 @@ Steps for running the planner. `OWNER` is the GitHub account name.
 
 There is no server, and nothing to pay or renew except the GitHub key, if it has an end date.
 
+**Which repository may be private?** `planner-data` must be private. `time-planner` must stay public: on GitHub's free plan, Pages does not publish private repositories, so the app would go offline on every device. The synced plans would survive, but there would be no app to open them. Visitors of the public site only see an empty planner.
+
 ## Put a change live
 
 1. If the data format changed, export the plans first: **Data → Export this plan (.json)**.
@@ -27,7 +29,7 @@ There is no server, and nothing to pay or renew except the GitHub key, if it has
 
 ## Undo a change
 
-`git revert COMMIT`, test, then push. Do not rewrite the history of `master`.
+`git revert COMMIT`, test, then push. Do not rewrite the history of `master`, except as described under [Remove something private](#remove-something-private-from-the-public-repository).
 
 If the change raised `VERSION`, do not go back: plans saved in the newer format cannot be read by the older version. Fix it forward.
 
@@ -71,6 +73,24 @@ Used for `Study-Planner` → `time-planner`. The order matters: nothing is retir
 10. Only then make the old repository **private**. That takes its site down and can be undone; deleting it cannot.
 
 Do not rename the storage keys, the save folder or the local project folder during a move. They are not visible, and renaming them loses settings.
+
+## Remove something private from the public repository
+
+A new commit removes it from the files, but not from the history.
+
+1. If it is a key or a password, cancel it first. Assume that someone has it.
+2. Correct the files, test and push.
+3. Ask the owner before replacing the history, because it overwrites what is on GitHub.
+4. Keep the current history in a local tag. Never push that tag.
+5. Make one new commit from the same files (`git commit-tree "HEAD^{tree}"`) and check that `git diff` between old and new is empty.
+6. Push with `--force-with-lease=master:OLD_COMMIT`, which stops if GitHub has changed in the meantime.
+7. Run `check-live.sh`. GitHub can keep the old commit for a while for anyone who has its exact address.
+
+## Keep the private files safe
+
+Files that git ignores exist only on one computer: notes, plan files, browser checks and local tags. Keep a copy somewhere private, and compare it after bigger changes. Never use the public repository for it.
+
+To see whether plans are synced, compare the time of the last change in the app with the last commit in `planner-data`. The date of a plan file is no proof: the app also rewrites files that did not change.
 
 ## Retire Firebase
 
