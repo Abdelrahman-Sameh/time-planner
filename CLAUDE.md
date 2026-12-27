@@ -1,0 +1,90 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Generic time planner: a static, dependency-free web app (vanilla JS, no build step, no package.json) that schedules a task list into the user's available hours. GitHub Pages serves it from `master` / root, so pushing to `master` deploys. `index.html` and `sw.js` must stay at the root, with relative asset paths.
+
+`docs/README.md` says what is documented where: `DECISIONS.md` (why), `OPERATIONS.md` (going live, sync problems, moving), `TESTING.md`, `HISTORY.md`, and `LESSONS.md` (read "Planning and state" before changing the scheduler). Skills in `.claude/skills/`: `build-plan` (make a plan file) and `planner-feature` (change the app). The repo is public: never commit personal plans, links, room IDs or Firebase config, nor the owner's real hours, city or habits in examples, tests or docs.
+
+Keep it generic: no built-in courses, categories or personal routines in the code. Presets belong in `TEMPLATES` / `BLOCK_PRESETS` in `store.js`, full plans in `examples/`.
+
+## Commands
+
+```bash
+python -m http.server 5500                      # serve (service worker and sync need http, not file://)
+node --test                                     # all tests
+node --test --test-name-pattern="merge"         # tests matching a name
+node --check frontend/app.js                    # syntax check; app.js has no unit tests
+bash .claude/skills/planner-feature/check-live.sh   # after a push: compare the live site with the commit
+```
+
+There is no linter. Tests load the browser scripts by setting `global.window = {}` before `require`.
+
+## Architecture
+
+Scripts load in this order, each an IIFE in ES5 style:
+
+1. `frontend/prayer.js` → `window.PlannerPrayer`: prayer times from the sun's position, for the device's time zone. Pure. Checked against aladhan.com to within 2 minutes.
+2. `frontend/routines.js` → `window.PlannerRoutines`: which routines fall on a date and when, their history, and quick-add parsing. Pure.
+3. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
+4. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and v1 migration), sync `merge`, quick-add parsing, `.ics`. Pure.
+5. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`. Only file measuring touches the browser.
+6. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, and the month grid. Reports through callbacks and never changes state.
+7. `frontend/adapt.js` → `window.PlannerAdapt`: what the plan learns, day rollover, suggestions, rescuing late work. Pure.
+8. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
+9. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
+10. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
+11. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
+
+Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-tab`, or `data-part` for the sections of the Planner tab. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
+
+New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
+
+### State (version 6)
+
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, history, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. The other `study_planner_*` keys (theme, view, sync) are from the app's first name; renaming them would reset people's settings. Code that writes a plan to storage must also call `files.save(plan)` (`persist()` does). Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
+
+- `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
+- A story is only a grouping: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.
+- Slot times are `at` + `dur` in minutes from the day's midnight. `at` can exceed 1440 for sessions after midnight that belong to the previous day's window.
+- `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
+- All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
+- Routines live in `rules.routines` with their own `log` per date (`v`: 1 done, -1 skipped, 0 neither; `mt` for merging). They are never tasks or slots.
+- `slot.est` is the time the estimate gave a finished session, set in `setDone()`; comparing it with `dur` is how the real pace is learned. `history` holds planned and done minutes per day.
+- For a format change, raise `VERSION` and add a step to `MIGRATIONS` in `store.js`. Older app versions refuse newer data, and sync stops rather than overwrite it.
+
+To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. While a Planner field has focus, `whenIdle()` holds back updates from outside, because the fields edit `state` directly. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Set `slot.mt` via `touch()` when changing `done` or `comment`.
+
+### Scheduling
+
+- `generateSchedule` keeps `done` and `pinned` slots exactly in place, subtracts their credit, and lays out the rest from now. Work with no free time within three years is returned in `unscheduled`, not dropped.
+- For each date, `dayPlan` takes the first matching exception, else the weekday. Busy time includes blocks and slots of the neighbouring days, because windows can cross midnight.
+- Task order: priority, due date, list order. `balanced` mode gives each category its own lane and picks the one with the least time so far.
+- A manual move pins the slot and replans everything else (`moveSlot`). Moving it later on its day sets `slot.lead`: later work, and the parts of its own task beyond `slot.before` (1x minutes that go first), wait for it that day (in `balanced` mode, within its category). Nothing waits across days, or one session pinned next week would stop the plan. Changing its length also changes its `credit`, so the difference is planned elsewhere; finishing early keeps the credit.
+- The session in progress stays put when the plan is laid out again, unless something took its time. Pinned work gives way to events, is dropped with its task, and counts as missed once it is over; only `doReplan()` then frees it. Last night's hours still count after midnight (`clock()`).
+- Prayers (`rules.prayer`) are always on and come out of `blocksFor` with `prayer: true`. They win over pinned sessions, which `generateSchedule` moves with `fitAroundPrayers`; only events and finished sessions may overlap them. Manual placement goes through `allowed()` in `app.js`.
+- Always schedule with `A.rules(state)`, not `state.rules`: it adds the learned `pace` per category and `load` per weekday. They are computed each time and never stored. Convert between minutes and credit with `speedFor(track)`.
+- `newDay()` closes past days (`A.closeDays`) and replans. It does nothing while typing, with a dialog open, with `rules.auto` or `rules.learn` off, or until a synced plan has been compared with the server (`cloud.fresh`).
+- What the user set is changed only by an accepted suggestion or rescue, inside `undoable()`. New automatic behaviour has to follow that line.
+- Timed routines come out of `blocksFor` with `routine: id`, after prayers. Up to 3 hours long, they move behind a prayer; longer ones (sleep, a job) may run over it.
+- `dirty` with `rules.auto` on means "lay out again when opened" (`settle()`): used after migrations and imports.
+- `task.from` means "not before" and is how postponing works.
+
+### Sync
+
+`cloud` in `app.js` is the open connection, made by `githubSync()` or `firebaseSync()`. Both offer the same functions (`connect`, `get`, `set`, `getIndex`, `setIndex`, `check`, `watch`, `follow`, `close`); `receive`, `reconcile`, `announce` and `startSync` are shared, so fix merging there and not in one of them.
+
+GitHub: `data/index.bin` lists the plans, `data/p-<planId>.bin` holds one each, `data/key.json` the data key locked with the passcode. A save names the version it is based on; on a conflict, `set` merges the newer version in and tries again. Every save is a commit, so it waits 5 seconds for a pause in the edits, and `changes()` polls every 20 seconds. Failed saves stay in `unsent` and go out with the next poll. The GitHub key is stored encrypted in IndexedDB, never in localStorage.
+
+All `*.github.io/NAME` sites of one account share browser storage. Keep the Content-Security-Policy in `index.html` strict, load no other third-party code, and never clear storage or caches that belong to another app.
+
+Firebase: in the Firestore collection `timetables`, `ROOM~index` lists the plans and `ROOM~p~<planId>` holds one plan each; the document `ROOM` is from single-plan versions and is only read. The Firebase SDK is loaded from the CDN only when connecting. Only the open plan has a live listener; the others are merged on connect and when the index changes.
+
+- `merge` (the same for both) takes the plan from the newer side (`rev`, then `updatedAt`), then overlays each slot's `done`/`comment`, each routine tick and the notes by their own newest timestamp. It only pushes back when it added something, which prevents ping-pong between devices.
+- A session finished on one device while the other moved it to another day goes back to the day it was done, and the plan is marked `dirty` so it is laid out again.
+- Plans are matched by `planId`; different ids are different plans and never merge. Migrated v1 plans all share the id `"v1"`, so two devices that migrated the same plan do merge.
+- Deleted plans stay in the index as markers, and `diff` lets the newest add or delete win. A plan edited after it was deleted elsewhere is kept.
+- A plan still blank when the device joins a room is dropped in favour of the cloud's plans.
+- Firestore's own cache is deliberately unused: localStorage is the offline copy. The flush/wake listeners work around iOS Safari suspending background tabs.

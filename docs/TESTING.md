@@ -1,0 +1,54 @@
+# Testing
+
+| Layer | Command | Covers |
+|---|---|---|
+| Unit tests | `node --test` | Prayer times, routines, scheduling, import, merging, plan sets, encryption and conflicts against a pretend GitHub |
+| Syntax | `node --check frontend/app.js` | `app.js` has no unit tests |
+| Plan files | `node .claude/skills/build-plan/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
+| Browser checks | See below | Everything in `app.js`: clicks, dragging, dialogs, reloads, sync |
+| Live site | `bash .claude/skills/planner-feature/check-live.sh` | The published files are the tested ones |
+
+The browser checks are not in this repository, because they use private plan files. The recipe below is enough to write them again.
+
+## Browser checks without dependencies
+
+A Node script of about 100 lines, no packages:
+
+1. Serve the project folder with `http` on a free port. Use `localhost`: encryption and the service worker need it or `https`.
+2. Start Edge or Chrome with `--headless=new`, a `--remote-debugging-port` and a new `--user-data-dir`, so your own browser data is never touched.
+3. Read `http://127.0.0.1:PORT/json`, connect to the page with `WebSocket`, and send `Runtime.evaluate` and `Page.navigate`.
+4. Click real buttons and read the result from the page and from `localStorage`.
+5. Collect `Runtime.exceptionThrown`. Any page error fails the run.
+6. Stop after 55 seconds in any case, and end only the browser the script started.
+
+Give every script its own ports, so several can run at once. More than about four browsers together makes them fail from load alone; run a failed one again by itself before looking for a bug.
+
+- **Two devices:** serve the same app on two ports. Each has its own storage.
+- **Pretend GitHub:** a few routes on the same server that keep files and versions, and answer 409 to an outdated save, like the real one. Point the app at it while serving `vault.js`.
+- **Other days:** replace `Date` before the app loads, with an offset the test can move.
+- **Layout:** take screenshots at 375, 768 and 1280 pixels and look at them.
+
+## Stress test
+
+Random actions in the real app: add, move, resize, tick, delete, postpone, undo, reload, change hours, pass midnight. The seed makes a failure repeatable. After every action it checks:
+
+- No work is missing without a notice.
+- Nothing overlaps, and no work lies on a prayer, routine or appointment.
+- A moved session is where it was put, and later work does not overtake it.
+- The session in progress stays where it is.
+- Finished sessions, events and routines never disappear.
+- Undo brings back exactly the plan from before.
+- Nothing is planned in the past, and missed work is announced.
+
+Run it with several seeds after every change to planning. When it finds something, first check whether the test's own rule is wrong; both happened here.
+
+## Fixing a bug
+
+1. Repeat it with the reported steps.
+2. Write a test that fails.
+3. Fix it, and see that test pass along with all others.
+4. Add the rule to the stress test if random use could have found it.
+
+## Not covered
+
+Checks run in Edge on Windows with a pretend GitHub. Say so when something affects iPhone behaviour, real sync or notifications, and give the user a short test to do.

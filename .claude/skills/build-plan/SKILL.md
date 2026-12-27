@@ -1,0 +1,52 @@
+---
+name: build-plan
+description: Build or change a ready-to-import plan JSON for this planner from a course folder, Google Drive folder, CSV, playlist or list of goals. Use when the user wants a new plan, another plan file, a different subject order, or series versus parallel advice.
+---
+
+# Build a plan file
+
+The result is a JSON file the user loads with **Data → Import a plan or backup**, then **Add as a new plan**, or **Update the plan I have** for a new version of one that is already in the app.
+
+## 1. Get the material
+
+- Local folder: list it. CSV or text: `PlannerImporter.textToTasks(text, rules, today)`.
+- Private Google Drive folder: you cannot open it. Give the user `list-drive.gs` from this folder with their folder ID filled in; they run it at script.google.com and save `drive-plan.csv` in the project folder.
+- Ask only for what changes the plan: what is already finished, the order, and any deadline.
+
+## 2. Structure it
+
+- One story per course or goal, one step per module, in order, with links kept on the steps.
+- Start each step title with the course name: titles are also shown without their story.
+- Add practice after videos (about 35% of the video time), a project per course, and a short weekly review as its own high-priority story. Say that these are estimates.
+- Give every practice step a concrete exercise, not "redo the examples".
+- For a certification, read the official exam topics first and check whether the exam version changes before the planned date.
+- Put `rules.prayer` (city, method) and known holidays, Ramadan and Eid in the rules; mark lunar dates as expected.
+- Mark material of unknown length in the step's note and tell the user.
+- Finished material: add it as `done` slots with full `credit`, not by leaving it out.
+- Series: `rules.mode = "sequential"`, order = queue order. Parallel: `"balanced"`, one category per lane.
+- Set a story's `due` to its projected finish plus a week, so the app warns when it slips.
+- Goals for the same weeks go in one plan, because plans do not see each other's sessions.
+
+## 3. Generate it
+
+Write a Node script outside the repo. Set `global.window = {}`, require `frontend/prayer.js`, `routines.js`, `scheduler.js`, `store.js` and `importer.js`, in that order, then:
+
+1. Build the state and pass it through `PlannerStore.normalize(state, today)`.
+2. `PlannerEngine.generateSchedule(rules, PlannerStore.planQueue(state), doneDays, { today, nowMin })`; stop if `unscheduled` is not empty.
+3. Save the state with `schedule` set to the returned `days`.
+
+## 4. Check it
+
+```bash
+node .claude/skills/build-plan/check-plan.js path/to/plan.json
+```
+
+It must report 0 problems. For a series plan, also check that the story order is the requested one.
+
+## 5. Hand it over
+
+- One file per plan, with a distinct `rules.name`. For a new version of a plan, keep its `planId` and take hours and progress from the user's latest file, or their changes are lost.
+- Do not write into the folder the app saves to; those files are the user's live data. Use a subfolder.
+- Finish dates move by a few days if the plan is imported later than it was made, because the app lays it out again from that moment. Say so.
+- Never commit plan files, CSVs or folder IDs: the repo is public and they hold private links. Add them to `.git/info/exclude`.
+- Report the finish date per story, what you assumed, and that imported files are starting copies which do not update.

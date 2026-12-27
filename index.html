@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Time Planner" />
+  <meta name="theme-color" content="#182038" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <!-- Other apps of the same account on github.io share this app's browser storage: load nothing else, send nowhere else. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com https://*.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Time Planner</title>
+  <link rel="stylesheet" href="frontend/styles.css" />
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-schedule" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
+  <symbol id="i-routines" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.9L19 9M19 4.5V9h-4.500M19 12a7 7 0 0 1-12 4.900L5 15M5 19.500V15h4.500"/></symbol>
+  <symbol id="i-planner" viewBox="0 0 24 24"><path d="M4.500 6.500l1.500 1.500 2.500-3M4.500 13l1.500 1.500 2.500-3M12 7h8M12 13.500h8M5 19.500h15"/></symbol>
+  <symbol id="i-data" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.600 1A3.600 3.600 0 0 1 17 18.500z"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1><button id="planButton" class="plan-button" data-action="plans" title="Switch or manage plans"></button></h1>
+    <span id="syncPill" class="badge badge-info">On this device</span>
+    <button class="btn btn-sm no-print" id="themeBtn" data-action="theme" aria-label="Use light colours"></button>
+  </div>
+</header>
+
+<main class="container">
+  <nav class="nav-tabs no-print" aria-label="Main">
+    <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
+    <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
+    <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
+    <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
+    <button data-tab="data"><svg aria-hidden="true"><use href="#i-data"/></svg>Data</button>
+  </nav>
+
+  <div id="banners" class="no-print"></div>
+
+  <section id="tab-today" class="panel active">
+    <div class="adder no-print">
+      <form id="quickAdd" class="row">
+        <input type="text" id="quickInput" class="grow" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m #work" />
+        <button class="btn btn-primary">Add</button>
+      </form>
+      <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
+      <div class="row quick-actions">
+        <button class="btn btn-sm" data-action="newEvent">Add event</button>
+        <select id="interruptSelect" aria-label="Something came up"></select>
+        <select id="extraSelect" aria-label="I have extra time today"></select>
+      </div>
+    </div>
+    <div id="todayContent"></div>
+    <div id="suggestions" class="card no-print" hidden></div>
+    <div id="overview" class="card" hidden>
+      <div id="goalNow" class="goal">
+        <div class="card-head"><h2 id="goalName"></h2><span id="goalInfo" class="muted"></span></div>
+        <div class="bar"><div id="goalBar"></div></div>
+      </div>
+      <div class="stats">
+        <div><strong id="statDone"></strong><span>sessions done</span></div>
+        <div><strong id="statWeek"></strong><span>next 7 days</span></div>
+        <div><strong id="statLeft"></strong><span>left in total</span></div>
+        <div><strong id="statFinish"></strong><span>last session</span></div>
+      </div>
+      <div class="progress"><div class="bar"><div id="progressBar"></div></div><span id="progressLabel"></span></div>
+    </div>
+    <div class="card">
+      <h2><label for="generalNotes">Notes</label></h2>
+      <textarea id="generalNotes" placeholder="Saved as you type"></textarea>
+    </div>
+  </section>
+
+  <section id="tab-schedule" class="panel">
+    <div class="row no-print">
+      <div class="seg" role="group" aria-label="View">
+        <button class="btn btn-sm" id="viewDay" data-action="viewDay">Day</button>
+        <button class="btn btn-sm" id="viewWeek" data-action="viewWeek">Week</button>
+        <button class="btn btn-sm" id="viewMonth" data-action="viewMonth">Month</button>
+        <button class="btn btn-sm" id="viewList" data-action="viewList">List</button>
+      </div>
+    </div>
+    <div id="weekView">
+      <div class="row no-print">
+        <button class="btn btn-sm" data-action="calPrev" aria-label="Earlier">←</button>
+        <button class="btn btn-sm" data-action="calToday">Today</button>
+        <button class="btn btn-sm" data-action="calNext" aria-label="Later">→</button>
+        <strong id="calTitle"></strong>
+        <span id="calSummary" class="muted"></span>
+      </div>
+      <div id="calendar"></div>
+      <p class="muted" id="calHelp">Drag a session to move it, or its lower edge to change its length (on a phone, press and hold first). Tap it to edit, or tap empty space to add. Everything not pinned or done rearranges around it.</p>
+    </div>
+    <div id="listView">
+    <div class="row no-print">
+      <input type="text" id="searchInput" class="grow" aria-label="Search sessions" placeholder="Search tasks, categories, dates" />
+      <select id="filterMode" aria-label="Show">
+        <option value="all">All sessions</option>
+        <option value="pending">To do</option>
+        <option value="done">Done</option>
+      </select>
+      <button class="btn" data-action="expand">Expand all</button>
+      <button class="btn" data-action="collapse">Collapse all</button>
+    </div>
+    <div id="scheduleList"></div>
+    </div>
+  </section>
+
+  <section id="tab-routines" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Routines</h2>
+        <div class="row"><select id="routinePreset" aria-label="Ready-made routines"></select><button class="btn btn-sm btn-primary" data-action="newRoutine">New routine</button></div></div>
+      <p class="muted">Things that come back every day, week, month or year. With a time, work is planned around them. Without one, they are a checklist on Today. Monthly and weekly ones stay on the list if you miss their day.</p>
+      <div id="routineEditor"></div>
+    </div>
+  </section>
+
+  <section id="tab-planner" class="panel">
+    <div class="row no-print">
+      <div class="seg" role="group" aria-label="Planner section">
+        <button class="btn on" data-part="tasks" aria-pressed="true">Tasks</button>
+        <button class="btn" data-part="times" aria-pressed="false">Days and times</button>
+        <button class="btn" data-part="rules" aria-pressed="false">Rules</button>
+      </div>
+    </div>
+    <div class="part" id="part-tasks">
+    <div class="card">
+      <div class="card-head"><h2>Stories</h2><button class="btn btn-sm btn-primary" data-action="newStory">New story</button></div>
+      <p class="muted">A big goal, such as a project, a course or an exam, split into steps. The steps are scheduled in order, and long steps become several sessions.</p>
+      <div id="storyEditor"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Single tasks</h2><button class="btn btn-sm" data-action="addTask">Add task</button></div>
+      <p class="muted">High priority goes first, then the earliest due date, then the order here. Estimates accept <code>90m</code>, <code>1.5h</code>, <code>1h 30m</code> or <code>1:30</code>.</p>
+      <datalist id="trackList"></datalist>
+      <input type="text" id="taskFilter" class="wide" aria-label="Filter tasks" placeholder="Filter tasks" />
+      <div id="queueEditor"></div>
+    </div>
+    <div class="card" id="importCard">
+      <h2>Add many at once</h2>
+      <p class="muted">Choose or drop a course folder, videos or books. Lengths are read on this device and nothing is uploaded. You can check everything before it is added.</p>
+      <div class="row">
+        <button class="btn" data-action="pickFolder">Choose folder</button>
+        <button class="btn" data-action="pickFiles">Choose files or CSV</button>
+        <span id="importStatus" class="muted" role="status"></span>
+        <input type="file" id="folderInput" webkitdirectory multiple hidden />
+        <input type="file" id="filesInput" multiple hidden />
+      </div>
+      <textarea id="importText" aria-label="Paste a list" placeholder="Or paste a list, one per line:&#10;Networking:&#10;Lesson 1 12:34&#10;Clean Code 464 pages #books&#10;Write summary 45m due:thursday"></textarea>
+      <div class="row"><button class="btn" data-action="previewText">Preview list</button></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Categories</h2>
+        <form id="categoryForm" class="row"><input type="text" id="categoryName" aria-label="New category" placeholder="New category" required /><button class="btn btn-sm">Add</button></form></div>
+      <p class="muted">Use any names you like. Each category gets its own colour, and tasks can also create one with <code>#name</code>.</p>
+      <div id="categoryEditor"></div>
+    </div>
+    </div>
+    <div class="part" id="part-times" hidden>
+    <div class="card">
+      <h2>Your next two weeks</h2>
+      <p class="muted">The hours the plan really uses, after holidays and exceptions.</p>
+      <div id="daysPreview" class="day-cells"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Weekly hours</h2><select id="templateSelect" aria-label="Weekly hours template"></select></div>
+      <p id="weekSummary"></p>
+      <p class="muted">When you are free, and how much of that time to fill. An end time before the start runs past midnight.</p>
+      <div id="weekEditor"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Holidays and exceptions</h2><button class="btn btn-sm" data-action="addException">Add</button></div>
+      <p class="muted">Dates with different hours, or none. Tap one to change it. If several match a day, the first one applies.</p>
+      <div id="exceptionEditor"></div>
+    </div>
+    <div class="card" id="prayerCard">
+      <h2>Prayer times</h2>
+      <p class="muted">Calculated for every date at your location, and always kept free. No session is planned during a prayer, and one you move there goes after it. Correct a time to match your mosque and the difference is kept as the days change.</p>
+      <div id="prayerPlace" class="grid"></div>
+      <div id="prayerEditor"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Busy times</h2>
+        <div class="row"><select id="presetSelect" aria-label="Busy time presets"></select><button class="btn btn-sm" data-action="addBlock">Add</button></div></div>
+      <p class="muted">Repeating times to keep free, such as meals or commutes. No weekday selected means every day.</p>
+      <div id="blockEditor"></div>
+    </div>
+    </div>
+    <div class="part" id="part-rules" hidden>
+    <div class="card">
+      <h2>Adapting to you</h2>
+      <p class="muted">Unfinished work moves to the next free time after its day. Sessions get the time they really take, learned from “Done” and “15 more minutes” on Today, and weekdays that never work out get lighter. Times you chose yourself only change when you accept a suggestion.</p>
+      <div id="adaptInfo"></div>
+    </div>
+    <div class="card">
+      <h2>Planning rules</h2>
+      <div id="planFields" class="grid"></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" data-action="replan">Update schedule</button>
+      <button class="btn btn-danger" data-action="newPlan">Clear tasks and schedule</button>
+    </div>
+    <p class="muted">Updating keeps finished and pinned sessions and lays out the rest from now on.</p>
+    </div>
+  </section>
+
+  <section id="tab-data" class="panel">
+    <div class="card">
+      <h2>Calendar and backup</h2>
+      <div class="row">
+        <button class="btn" data-action="ics">Export to calendar (.ics)</button>
+        <label class="check"><input type="checkbox" id="notifyToggle" /> Notify me on this device when a session starts (while the app is open)</label>
+      </div>
+      <div class="row">
+        <label class="check">Calendar reminder <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
+      </div>
+      <div class="row">
+        <button class="btn" data-action="exportJson">Export this plan (.json)</button>
+        <button class="btn" data-action="importJson">Import a plan or backup</button>
+        <button class="btn" data-action="print">Print</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+    </div>
+    <div class="card">
+      <h2>Save plans as files</h2>
+      <p class="muted">Pick a folder on your computer, and every plan is kept there as its own JSON file, updated as you go. Progress from your phone is included once it has synced.</p>
+      <div class="row">
+        <button class="btn btn-primary" id="filesChoose" data-action="filesChoose">Choose folder</button>
+        <button class="btn btn-primary" id="filesResume" data-action="filesResume" hidden>Continue saving</button>
+        <button class="btn" id="filesStop" data-action="filesStop" hidden>Stop</button>
+      </div>
+      <p id="filesStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
+      <h2>Sync between devices (optional)</h2>
+      <p class="muted">Everything works without this. It keeps all your plans the same on your computer and phone. Setup steps are in the README.</p>
+      <div id="syncForms">
+        <div class="seg" id="syncWays" role="group" aria-label="How to sync">
+          <button class="btn on" data-way="vaultForm" aria-pressed="true">GitHub</button>
+          <button class="btn" data-way="codeForm" aria-pressed="false">Setup code</button>
+          <button class="btn" data-way="firebaseForm" aria-pressed="false">Firebase</button>
+        </div>
+        <form id="vaultForm">
+          <p class="muted">For your first device. Plans are encrypted here and stored in your own private repository, with every earlier version.</p>
+          <label class="field"><span>Private repository</span><input type="text" id="vaultRepo" placeholder="yourname/planner-data" autocapitalize="none" autocomplete="off" spellcheck="false" required /></label>
+          <label class="field"><span>GitHub key</span><input type="password" id="vaultKey" autocomplete="off" required /></label>
+          <label class="field"><span>Passcode, at least 10 characters. It cannot be reset, so write it down</span><input type="password" id="vaultPass" autocomplete="new-password" required /></label>
+          <label class="field" id="vaultRepeat" hidden><span>The same passcode again</span><input type="password" id="vaultPass2" autocomplete="new-password" /></label>
+          <button class="btn btn-primary">Connect</button>
+        </form>
+        <form id="codeForm" hidden>
+          <p class="muted">For every other device. On the first one, press “Setup code for another device”. On an iPhone, do this in the Home Screen app, because Safari keeps its own copy.</p>
+          <label class="field"><span>Setup code</span><textarea id="codeText" class="mono" autocapitalize="none" autocomplete="off" spellcheck="false" required></textarea></label>
+          <label class="field"><span>Passcode</span><input type="password" id="codePass" autocomplete="current-password" required /></label>
+          <button class="btn btn-primary">Connect</button>
+        </form>
+        <div id="firebaseForm" hidden>
+          <p class="muted">Use your own Firebase project and the same room ID on each device. Plans are stored there without encryption.</p>
+          <label class="field"><span>Room ID</span><input type="text" id="syncRoomInput" placeholder="something hard to guess" /></label>
+          <label class="field"><span>Firebase config (JSON)</span>
+            <textarea id="firebaseCfgInput" class="mono" placeholder='{"apiKey":"...","authDomain":"my-app.firebaseapp.com","projectId":"my-app"}'></textarea></label>
+          <button class="btn btn-primary" data-action="connect">Connect</button>
+        </div>
+      </div>
+      <div id="syncTools" hidden>
+        <div class="row" id="vaultTools" hidden>
+          <button class="btn" data-action="setupCode">Setup code for another device</button>
+          <button class="btn" data-action="versions">Earlier versions of this plan</button>
+        </div>
+        <label class="field" id="setupCodeBox" hidden><span>Paste this on the other device under Data → Sync → Setup code, then type your passcode there. Do not share it.</span><textarea id="setupCode" class="mono" readonly></textarea></label>
+        <div class="row">
+          <button class="btn" data-action="pushNow">Push now</button>
+          <button class="btn" data-action="pullNow">Pull now</button>
+          <button class="btn btn-danger" data-action="disconnect">Disconnect</button>
+        </div>
+      </div>
+      <div id="syncDiag" class="muted mono">Not connected. Your plan is saved on this device only.</div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav no-print" aria-label="Main">
+  <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
+  <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
+  <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
+  <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
+  <button data-tab="data"><svg aria-hidden="true"><use href="#i-data"/></svg>Data</button>
+</nav>
+
+<dialog id="slotDialog">
+  <form id="slotForm" method="dialog">
+    <h2 id="slotHeading"></h2>
+    <label class="field" id="slotTaskField"><span>What</span><select id="slotTask"></select></label>
+    <label class="field" id="slotTitleField"><span>Name</span><input type="text" id="slotTitle" /></label>
+    <div class="grid">
+      <label class="field"><span>Date</span><input type="date" id="slotDate" required /></label>
+      <label class="field"><span>Start</span><input type="time" id="slotStart" required /></label>
+      <label class="field"><span>Length</span><input type="text" id="slotDur" required /></label>
+    </div>
+    <label class="field"><span>Comment</span><input type="text" id="slotComment" /></label>
+    <label class="check" id="slotPinField"><input type="checkbox" id="slotPin" /> Pinned: keep this time when the schedule changes</label>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save</button>
+      <button class="btn" value="finish" id="slotFinish" formnovalidate>Finished now</button>
+      <button class="btn" value="postpone" id="slotPostpone" formnovalidate>Not today</button>
+      <button class="btn btn-danger" value="remove" id="slotRemove" formnovalidate>Remove</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="routineDialog">
+  <form id="routineForm" method="dialog">
+    <h2 id="routineHeading"></h2>
+    <label class="field"><span>Routine</span><input type="text" id="routineTitle" placeholder="Exercise" required /></label>
+    <label class="field"><span>Repeats</span><select id="routineRepeat"></select></label>
+    <div class="field" id="routineDaysField"><span>Weekdays (none selected means every day)</span><div class="days" id="routineDays" role="group" aria-label="Weekdays"></div></div>
+    <div class="grid">
+      <label class="field" id="routineCountField"><span>Times a week</span><input type="number" id="routineCount" min="1" max="7" /></label>
+      <label class="field" id="routineMonthField"><span>Day of the month (31 = last)</span><input type="number" id="routineMonthDay" min="1" max="31" /></label>
+      <label class="field" id="routineWhenField"><span>When</span><select id="routineWhen"></select></label>
+      <label class="field" id="routineStartField"><span>Time</span><input type="time" id="routineStart" /></label>
+      <label class="field" id="routineDurField"><span>Length</span><input type="text" id="routineDur" /></label>
+      <label class="field"><span>Category</span><input type="text" id="routineTrack" list="trackList" /></label>
+      <label class="field"><span id="routineFromLabel"></span><input type="date" id="routineFrom" /></label>
+      <label class="field"><span>Ends (optional)</span><input type="date" id="routineUntil" /></label>
+    </div>
+    <label class="field"><span>Link (optional)</span><input type="text" id="routineLink" placeholder="https://" /></label>
+    <label class="field"><span>Note (optional)</span><input type="text" id="routineNote" /></label>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save routine</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="routineDayDialog">
+  <h2 id="routineDayHeading"></h2>
+  <p id="routineDayNote" class="muted"></p>
+  <div id="routineDayActions" class="row dialog-actions"></div>
+</dialog>
+
+<dialog id="plansDialog">
+  <h2>Your plans</h2>
+  <p class="muted">Each plan keeps its own tasks, hours, schedule and progress. Plans don't look at each other, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
+  <div id="planTools"></div>
+  <div id="planList"></div>
+  <form id="planForm">
+    <div class="row"><input type="text" id="planName" class="grow" aria-label="New plan name" placeholder="New plan name" required /><button class="btn btn-primary">Create</button></div>
+    <label class="check"><input type="checkbox" id="planCopy" checked /> Use the same hours and busy times as the open plan</label>
+  </form>
+  <div class="row dialog-actions">
+    <button class="btn" data-action="importJson">Import a plan</button>
+    <button class="btn" data-action="closePlans">Close</button>
+  </div>
+</dialog>
+
+<dialog id="versionsDialog">
+  <form method="dialog">
+    <h2>Earlier versions</h2>
+    <p class="muted">Restoring swaps the open plan for that version. You can undo it, and sessions ticked later on another device stay ticked.</p>
+    <div id="versionList"></div>
+    <div class="row dialog-actions"><button class="btn">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="importPlanDialog">
+  <form id="importPlanForm" method="dialog">
+    <h2 id="importPlanHeading"></h2>
+    <p id="importPlanNote" class="muted"></p>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" id="importAddPlan" value="add">Add as a new plan</button>
+      <button class="btn" id="importReplace" value="replace">Replace the open plan</button>
+      <button class="btn" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="storyDialog">
+  <form id="storyForm" method="dialog">
+    <h2 id="storyHeading"></h2>
+    <label class="field"><span>Story</span><input type="text" id="storyTitle" placeholder="Launch my website" required /></label>
+    <div class="grid">
+      <label class="field"><span>Category</span><input type="text" id="storyTrack" list="trackList" placeholder="General" /></label>
+      <label class="field"><span>Priority</span><select id="storyPriority"></select></label>
+      <label class="field"><span>Start from (optional)</span><input type="date" id="storyFrom" /></label>
+      <label class="field"><span>Due (optional)</span><input type="date" id="storyDue" /></label>
+    </div>
+    <label class="field"><span>Description (optional)</span><textarea id="storyNote" class="short"></textarea></label>
+    <label class="field"><span id="stepsLabel"></span>
+      <textarea id="storySteps" placeholder="Choose a design 2h&#10;Write the pages 6h&#10;Build:&#10;Home page 4h&#10;Contact form 90m"></textarea></label>
+    <div class="row muted">
+      Or split <input type="text" id="splitTotal" class="w-dur" aria-label="Total length" placeholder="40h" />
+      into <input type="number" id="splitParts" class="w-dur" aria-label="Number of steps" min="1" max="200" value="5" /> equal steps
+      <button type="button" class="btn btn-sm" data-action="splitStory">Split</button>
+    </div>
+    <p id="stepsTotal" class="muted" role="status"></p>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save story</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="storyList"></datalist>
+
+<dialog id="importDialog">
+  <form id="importForm" method="dialog">
+    <h2 id="importHeading"></h2>
+    <div class="row">
+      <label class="check" id="groupField">Make <select id="importGroup"><option value="file">one task per file</option><option value="folder">one task per folder</option></select></label>
+      <label class="check">Category for all <input type="text" id="importTrack" list="trackList" placeholder="Keep as listed" /></label>
+      <label class="check">Story <input type="text" id="importStory" list="storyList" placeholder="None" /></label>
+    </div>
+    <p id="importNote" class="muted"></p>
+    <div id="importRows"></div>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="add" id="importAdd">Add</button>
+      <button class="btn" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" class="toast no-print" role="status"></div>
+
+<script src="frontend/prayer.js"></script>
+<script src="frontend/routines.js"></script>
+<script src="frontend/scheduler.js"></script>
+<script src="frontend/store.js"></script>
+<script src="frontend/adapt.js"></script>
+<script src="frontend/library.js"></script>
+<script src="frontend/autosave.js"></script>
+<script src="frontend/vault.js"></script>
+<script src="frontend/importer.js"></script>
+<script src="frontend/calendar.js"></script>
+<script src="frontend/app.js"></script>
+</body>
+</html>

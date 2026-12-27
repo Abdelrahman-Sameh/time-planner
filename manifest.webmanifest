@@ -1,0 +1,10 @@
+{
+  "name": "Time Planner",
+  "short_name": "Time Planner",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1424",
+  "theme_color": "#182038",
+  "description": "Turns a task list into a day-by-day schedule that fits your available hours.",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
