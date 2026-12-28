@@ -20,15 +20,44 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Importing asks: add or replace | Adding is the first choice, so an import cannot silently destroy progress. |
 | One JSON file per plan, one-way | A readable copy that updates itself. Reading files back would create a second sync system with its own conflicts. Browsers allow it only in Edge and Chrome on a computer; phone progress arrives through sync. The file of a deleted plan moves to a subfolder, so the folder shows the same plans as the app and nothing is lost. |
 | Importing a plan you already have updates it | Every import used to add another copy. Matching is by `planId`, then by name. |
-| Planner is split into Tasks, Days and times, Rules | One long page hid the hours, which are what people check most. "Your next two weeks" shows the hours really used, after exceptions. |
+| Planner is split into Tasks, Days and times, Rules | One long page hid the hours, which are what people check most. "Your next two weeks" shows the hours really used, after special times and changed days. |
+| The plan is worked out from tasks, rules and wishes only | Changing the old schedule in place left marks: a session cut in two by a prayer stayed in two, and a moved one kept its effect after it was moved back. Now, taking a change back gives exactly the plan from before, and a test can check that. |
+| A placed session is let go when it stands where the planner would have it | The mark would say nothing, and would hold it there later for no reason. Sessions that make a difference stay marked. |
+| Undo only until the next change | It puts the whole plan back, so later it would silently take newer changes along. |
+| One entry per special time, with hours per weekday inside | An entry could hold only one set of hours, so a leave needed a second entry for its Fridays. Nobody but its author understood that list. |
+| Ramadan and the Eids come from a table | The Umm al-Qura calendar is published years ahead. The sighting of the moon can differ by a day, so the app says "expected" and takes a corrected first day. |
+| Neutral surfaces; colour has a meaning | Colour is the subject, the sky, now or done. When buttons and boxes are coloured too, nothing stands out. |
+| A colour per story, grey for events | In a full week, people look for a subject. One colour per category made a whole plan of courses look the same. |
+| The sky strip on Today | The one bright element. It shows what a list cannot: how much daylight is left, where the prayers fall, and how full the day is. The list below says the same in words. |
+| Who used the app before stays with dark | It was always dark. New visitors get what their device uses, and everyone can choose. |
+| The font is a file in the repository | Figtree (Open Font License), 20 KB. The same look on every device, and no request to another site. |
+| The strip behind the iPhone's clock stays dark in the light theme | On the Home Screen, iOS writes the clock in white and keeps that until the app is added again. A light strip would hide it. |
+| Printing uses the light colours | Paper is white, and browsers leave out dark backgrounds. |
+| Draw only what is visible | With 600 sessions, a tick took 460 ms, because hidden forms for every task were rebuilt. It now takes 30 ms. |
 | Routines are not tasks | A task is finished once; a routine comes back and has a history. Keeping them apart leaves the scheduler simple: a routine is only busy time or a checklist item. |
 | Adapt alone, or only suggest? | The app changes what it planned itself (when, how long, how much). What the person typed changes only after they accept a suggestion, with Undo. |
 | Simple counts instead of AI | Free, private, offline, and every adjustment can be explained in one sentence. Medians and limits keep one odd day from changing much. |
 | Learned values are computed, not stored | They always match the history, need no merging, and disappear when learning is switched off. |
 | One working branch, small commits | A branch per feature meant changing the Pages setting every time. Commits are enough to trace and undo changes. |
 
+## How the colours were made
+
+The surfaces are greys with a trace of blue (`--bg`, `--surface`, `--raised`), dark grey rather than black. On them stand two signal colours, amber for now and green for done, and seven colours for subjects.
+
+The subject colours were chosen in OKLCH, a colour space in which equal numbers look equally bright. Within a theme, all seven have the same lightness and nearly the same strength, and differ only in hue: 250 blue, 300 violet, 150 green, 28 red, 82 ochre, 195 teal, 350 pink. The order puts very different hues next to each other, because the first stories get the first colours. So no subject looks more important than another.
+
+| | Dark: lightness, strength | Light: lightness, strength |
+|---|---|---|
+| `--c`, for lines, symbols and names | 0.77, 0.115 | 0.515, up to 0.13 |
+| `--tint`, the background of a block | 0.335, 0.05 | 0.93, about 0.04 |
+| `--ink`, text on a block | 0.95, 0.02 | 0.33, about 0.07 |
+
+Grey (`c7`) has the same lightness and hardly any strength. Contrast is at least 7.4 for `--c` on dark surfaces, 4.7 on light ones, and 9.8 for text on a block. A new subject colour takes the same lightness and strength with another hue; then measure it.
+
 ## Known limits
 
+- After several moves put back in a different order, parts of one task can end up with different lengths than before. "Let the planner decide" always restores the plan.
+- The look of the iPhone's clock area follows reports from other developers, because Apple does not document it.
 - Learning needs history: about 5 finished sessions per category, or a few weeks per weekday. It knows only what is ticked in the app.
 - Notifications work only while the app is open. The calendar export covers reminders until then.
 - Some video formats and compressed PDFs do not reveal their length; the import preview marks them.

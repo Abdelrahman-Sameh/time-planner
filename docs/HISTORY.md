@@ -1,6 +1,6 @@
 # History
 
-How the project went from one study timetable to a general planner, 24–27 December 2026. Each stage lists what was asked, what was done and what it taught. The commits from before the move are not in this repository; it started again with a clean history.
+How the project went from one study timetable to a general planner, 24–28 December 2026. Each stage lists what was asked, what was done and what it taught. The commits from before the move are not in this repository; it started again with a clean history.
 
 ## 1. A study timetable (24–25 December)
 
@@ -66,6 +66,18 @@ The steps for such a move are in [OPERATIONS](OPERATIONS.md#move-to-another-repo
 - Wrote this folder, and a script that compares the live site with the commit.
 - Read every public file once more. Examples, tests and defaults use neutral hours, dates and city, and a script builds the example.
 - Decided that the app's repository stays public and the plans' repository private.
+
+## 12. Moves that can be taken back, special times, a new look (28 December)
+
+Asked for: a better interface, mainly colours and dark mode; an explanation of entries such as "Ramadan, Saturday"; and a fix for sessions that stayed cut in two after a change was taken back.
+
+- **Moving.** The report was right. Of 135 moves that were made and taken back, 51 left the plan different. Five causes, most of them from editing the old schedule in place. The scheduler was rewritten so that the plan depends only on tasks, rules and what the user placed. Then 306 of 306 came back exactly. A search with random moves then found one more cause: a session that joined another part of its task on the way was too long for its old place. It now remembers its length there, and 22,000 different moves came back exactly.
+- **Special times.** The strange entries were a workaround, because one entry could hold only one set of hours. Now one entry has hours per weekday, Ramadan and the Eids are predicted, and a single day is changed by tapping it. Old entries are joined automatically.
+- **Look.** Light and dark, a colour per subject, a week strip, the sky of the day, a timeline, and sheets instead of small windows on the phone.
+- **Speed.** A slow browser check led to a real problem: every tick rebuilt hundreds of hidden forms.
+- **Checked** by unit tests, random actions, a script that measures the contrast of every text on every screen, and one device updated before the other.
+
+The data format is now version 7, so every device has to reload the app before editing.
 
 ## Where it stands
 

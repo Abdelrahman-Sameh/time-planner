@@ -24,30 +24,41 @@ There is no linter. Tests load the browser scripts by setting `global.window = {
 
 ## Architecture
 
-Scripts load in this order, each an IIFE in ES5 style:
+`frontend/theme.js` → `window.PlannerTheme` loads in the head, before the styles, so the page never flashes in the wrong colours. The other scripts load in this order at the end of the page, each an IIFE in ES5 style:
 
 1. `frontend/prayer.js` → `window.PlannerPrayer`: prayer times from the sun's position, for the device's time zone. Pure. Checked against aladhan.com to within 2 minutes.
-2. `frontend/routines.js` → `window.PlannerRoutines`: which routines fall on a date and when, their history, and quick-add parsing. Pure.
-3. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
-4. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and v1 migration), sync `merge`, quick-add parsing, `.ics`. Pure.
-5. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`. Only file measuring touches the browser.
-6. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, and the month grid. Reports through callbacks and never changes state.
+2. `frontend/days.js` → `window.PlannerDays`: the hours of a date (`dayPlan`), special times of the year, and a table of Ramadan and Eid dates. Pure.
+3. `frontend/sky.js` → `window.PlannerSky`: the colours of the sky at a place and date. Pure.
+4. `frontend/routines.js` → `window.PlannerRoutines`: which routines fall on a date and when, their history, and quick-add parsing. Pure.
+5. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
+6. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and migrations), sync `merge`, quick-add parsing, `.ics`. Pure.
 7. `frontend/adapt.js` → `window.PlannerAdapt`: what the plan learns, day rollover, suggestions, rescuing late work. Pure.
 8. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
 9. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
 10. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
-11. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
+11. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`, with a symbol `k-NAME` in `index.html`. Only file measuring touches the browser.
+12. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, the month grid, and the bars that show how full a day is. Reports through callbacks and never changes state.
+13. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
 
 Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-tab`, or `data-part` for the sections of the Planner tab. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
 New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
-### State (version 6)
+### Drawing
+
+- Only the visible tab is drawn. `renderToday`, `renderSchedule`, `renderRoutines` and `renderPlanner` begin with `if (hidden(NAME)) return;`, and `switchTab()` draws a tab that is out of date. Code that needs a tab's elements must switch to it first.
+- A plan can have hundreds of days and tasks. Put what is inside a `<details>` into `lazy(box, body)`, which builds it when it is opened.
+- The interface is neutral; colour stands for the sky, a subject, now (`--now`) or done (`--done`). `colorOf(slot)` gives the class `c0`–`c7` (story, else category; `c7` grey for events), which sets `--c`, `--tint` and `--ink`. Colours are variables in `:root` (dark) and `[data-theme="light"]`; `--btn` and `--well` change on cards. Quiet things get a quiet colour, never `opacity` on text. How the subject colours were made is in `docs/DECISIONS.md`.
+- `theme.js` sets `.home-screen` in the iPhone app, where the clock is always white: what lies behind it must stay dark.
+- Symbols are `<symbol>`s in `index.html`, used through `icon("i-NAME")`.
+
+### State (version 7)
 
 `{ version, planId, rev, updatedAt, notes, notesMt, dirty, history, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. The other `study_planner_*` keys (theme, view, sync) are from the app's first name; renaming them would reset people's settings. Code that writes a plan to storage must also call `files.save(plan)` (`persist()` does). Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
 
 - `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
-- A story is only a grouping: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.
+- `rules.week` (usual hours per weekday), `rules.periods` (leave, events, Ramadan, the Eids; one entry each, with hours per weekday inside) and `rules.days` (one changed day) are described at the top of `days.js`. The most specific wins.
+- A story is only a grouping, with a colour: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.
 - Slot times are `at` + `dur` in minutes from the day's midnight. `at` can exceed 1440 for sessions after midnight that belong to the previous day's window.
 - `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
 - All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
@@ -55,16 +66,19 @@ New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 - `slot.est` is the time the estimate gave a finished session, set in `setDone()`; comparing it with `dur` is how the real pace is learned. `history` holds planned and done minutes per day.
 - For a format change, raise `VERSION` and add a step to `MIGRATIONS` in `store.js`. Older app versions refuse newer data, and sync stops rather than overwrite it.
 
-To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. While a Planner field has focus, `whenIdle()` holds back updates from outside, because the fields edit `state` directly. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Set `slot.mt` via `touch()` when changing `done` or `comment`.
+To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. While a Planner field has focus, `whenIdle()` holds back updates from outside, because the fields edit `state` directly. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Undo puts the whole plan back, so `persist()` takes the offer away at the next change. Set `slot.mt` via `touch()` when changing `done` or `comment`.
 
 ### Scheduling
 
-- `generateSchedule` keeps `done` and `pinned` slots exactly in place, subtracts their credit, and lays out the rest from now. Work with no free time within three years is returned in `unscheduled`, not dropped.
-- For each date, `dayPlan` takes the first matching exception, else the weekday. Busy time includes blocks and slots of the neighbouring days, because windows can cross midnight.
+- **The plan is a function of tasks, rules, finished sessions, events and wishes**, never of how it looked before. That makes every change reversible, and the tests check it. Do not patch other slots to make room; change an input and call `generateSchedule`.
+- A **wish** is where the user put a session (`slot.wish`; its fields are at the top of `scheduler.js`). `slot.pinned` says that the session is placed by it now. Events have `itemId: ""`, `pinned: true` and no wish. `E.moveSession` makes a wish, `E.wishHere` keeps a session where it is, `E.release` drops one. `wish.home` holds the place and length the planner had given it, so putting it back restores both.
+- `generateSchedule` keeps finished sessions and events in place, puts placed sessions at their wish or the nearest free time, and lays out the rest from now. Then `settle()` releases placed sessions that stand where the planner would have them anyway, and `join()` gives work that was cut off back to its session once there is room. Work with no free time within three years is returned in `unscheduled`, not dropped.
+- Busy time includes blocks and slots of the neighbouring days, because windows can cross midnight.
 - Task order: priority, due date, list order. `balanced` mode gives each category its own lane and picks the one with the least time so far.
-- A manual move pins the slot and replans everything else (`moveSlot`). Moving it later on its day sets `slot.lead`: later work, and the parts of its own task beyond `slot.before` (1x minutes that go first), wait for it that day (in `balanced` mode, within its category). Nothing waits across days, or one session pinned next week would stop the plan. Changing its length also changes its `credit`, so the difference is planned elsewhere; finishing early keeps the credit.
-- The session in progress stays put when the plan is laid out again, unless something took its time. Pinned work gives way to events, is dropped with its task, and counts as missed once it is over; only `doReplan()` then frees it. Last night's hours still count after midnight (`clock()`).
-- Prayers (`rules.prayer`) are always on and come out of `blocksFor` with `prayer: true`. They win over pinned sessions, which `generateSchedule` moves with `fitAroundPrayers`; only events and finished sessions may overlap them. Manual placement goes through `allowed()` in `app.js`.
+- A session moved later on its own day leads: later work, and the parts of its task beyond `wish.before`, wait for it that day (in `balanced` mode, within its category). Nothing waits across days, or one session placed next week would stop the plan. Changing its length also changes its `credit`, so the difference is planned elsewhere; finishing early keeps the credit.
+- The session in progress keeps its start when the plan is laid out again; if something takes part of its time, it ends there. Placed work gives way to events, is dropped with its task, and counts as missed once it is over. Missed sessions of today stay (`leaveMissed`) until the user reschedules or takes the day off. Last night's hours still count after midnight (`clock()`).
+- Prayers (`rules.prayer`) are always on and come out of `blocksFor` with `prayer: true`. They win over placed sessions; only events and finished sessions may overlap them. They take longer in Ramadan (`rules.prayer.ramadan`).
+- What a move does is said by comparing the plan before and after (`whereItWent()` in `app.js`), so the message is never a guess.
 - Always schedule with `A.rules(state)`, not `state.rules`: it adds the learned `pace` per category and `load` per weekday. They are computed each time and never stored. Convert between minutes and credit with `speedFor(track)`.
 - `newDay()` closes past days (`A.closeDays`) and replans. It does nothing while typing, with a dialog open, with `rules.auto` or `rules.learn` off, or until a synced plan has been compared with the server (`cloud.fresh`).
 - What the user set is changed only by an accepted suggestion or rescue, inside `undoable()`. New automatic behaviour has to follow that line.

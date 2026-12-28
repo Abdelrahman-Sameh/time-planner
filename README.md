@@ -7,23 +7,25 @@ Open it at `https://abdelrahman-sameh.github.io/time-planner/`, or run it locall
 ## What it does
 
 - **Automatic scheduling:** each task gets the next free time, split into sessions where needed, with breaks between them.
-- **Your availability:** hours and a planned amount per weekday, holidays and exceptions, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
+- **Your availability:** hours and a planned amount per weekday, annual leave and other special times with their own hours, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
+- **Ramadan and the Eids** are predicted every year, and prayer times for every day.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
 - **Several plans:** keep old, current and future plans side by side, each with its own hours, schedule and progress.
 - **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Routines:** things that repeat daily, weekly, monthly or yearly, at a time, after a prayer, or as a checklist, with their history.
 - **Adapts by itself:** unfinished work moves on after its day, sessions get the time they really take, and weekdays that never work out get lighter.
-- **Day, week, month and list views.** In the day and week calendar, drag a session to move it, drag its lower edge to change its length, tap to edit. The rest rearranges around it.
+- **Day, week, month and list views.** In the day and week calendar, drag a session to move it, drag its lower edge to change its length, tap to edit. The rest flows around it, and putting it back gives you the plan from before.
 - **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
-- **Last-minute changes:** "Something came up", "I have extra time", "Not today" and "Finished now".
-- **Rescheduling:** sessions you miss during the day move to your next free time in one click, and by themselves the next day. Finished and pinned sessions stay where they are.
+- **Last-minute changes:** "Interruption", "Extra time", "Not today" and "Finished now".
+- **Rescheduling:** sessions you miss during the day move to your next free time in one click, and by themselves the next day. Finished sessions stay where they are.
 - **Fixed events:** the schedule is planned around them.
+- **Light and dark**, like your device, always one of them, or dark after sunset.
 - **Calendar export** (`.ics`), JSON backup, printing, and undo.
 - **Optional sync** between devices, encrypted, through your own private GitHub repository, or through Firebase.
 
 ## Using it
 
-Add tasks on **Today** by typing them:
+Add tasks on **Today** by typing them. On a phone, press **+** first:
 
 ```text
 Write report 1h 30m #work !high due:thursday from:tomorrow
@@ -32,11 +34,35 @@ Clean Code 464 pages #books
 
 Only the name is required. The default length is 30 minutes. Durations also accept `90m`, `1.5h` and, in the Planner tab, `1:30`.
 
-Set weekly hours (Sunday to Thursday by default), busy times, categories and rules in **Planner**. The schedule updates as you go; plans from an earlier version keep the manual **Update schedule** button until you switch that on under Planning rules. Moving a session by hand pins it, so later updates leave it alone.
+Set weekly hours (Sunday to Thursday by default), busy times, categories and rules in **Planner**. The schedule updates as you go; plans from an earlier version keep the manual **Update schedule** button until you switch that on under Planning rules.
 
 ### Moving a session
 
-Change its time with **Edit**, or drag it in the week view. It stays at that time, and the work that comes after it on that day follows it. Work moves clear of prayers, appointments and finished sessions. If you miss a session you moved, the app offers to reschedule it like any other. So moving your first session from 9:00 to 13:00 starts the whole day at 13:00. If you move it to another day, the next work fills the gap.
+Tap it and change its time, or drag it in the day or week view. Before you save, the dialog says where it will really go.
+
+- **It stays where you put it**, and the work after it on that day follows. Moving your first session from 9:00 to 13:00 starts the whole day at 13:00. If you move it to another day, the next work fills the gap.
+- **Put it back, and the plan is exactly as it was.** Nothing stays cut in two or marked.
+- **Prayers, appointments and finished sessions come first.** A session that meets one stops there, and the rest follows after it.
+- **Keep it here** and **Let the planner decide**, in the same dialog, fix a session or give it back. In **Schedule**, one button gives back every session you placed.
+- **Undo** is on offer until your next change.
+
+If you miss a session you moved, the app offers to reschedule it like any other.
+
+### Days and special times
+
+Everything is in **Planner → Days and times**:
+
+- **Your usual week:** one row for days with the same hours. Tap a day to move it to another row.
+- **Special times of the year:** one entry each, with days off, your usual hours, or other hours per weekday. Add your annual leave or any other event here. Ramadan and the Eids are always listed, with expected dates. After the sighting of the moon, correct the first day if it differs.
+- **One day only:** tap it under **Your next two weeks**.
+
+A changed day wins over a special time, and a special time over the usual week. Of two special times that overlap, the shorter one counts, such as a trip during your leave.
+
+### Colours
+
+Each story has its own colour, on every screen; change it in the story. Categories colour routines and single tasks. Grey is an event, orange is now, green is done. The strip on Today shows the real sky of that date, with your sessions on the ground below it.
+
+Choose light or dark in **Settings → Colours**. On the iPhone, the strip behind the clock stays dark in both, because iOS writes the clock in white. **Print** always uses the light colours.
 
 ### Routines
 
@@ -82,7 +108,7 @@ Tap the plan name at the top to create, open, duplicate or delete plans. To clea
 
 ### Saving plans as files
 
-**Data → Save plans as files → Choose folder** keeps one JSON file per plan, named after the plan, and updates it a moment after every change. This needs Edge or Chrome on a computer, with the app open. Phones cannot write to a folder, but their changes reach the files through sync the next time the app is open on the computer. The browser may ask you to allow access again after a restart; the app shows a **Continue saving** button when it does.
+**Settings → Save plans as files → Choose folder** keeps one JSON file per plan, named after the plan, and updates it a moment after every change. This needs Edge or Chrome on a computer, with the app open. Phones cannot write to a folder, but their changes reach the files through sync the next time the app is open on the computer. The browser may ask you to allow access again after a restart; the app shows a **Continue saving** button when it does.
 
 The files are copies: to load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. When you delete a plan, its file moves to the subfolder **Deleted plans**.
 
@@ -109,7 +135,7 @@ Use **Planner → Add many at once**. Files are only measured on your device, ne
 - **Pasted list:** one task per line. `Heading:` or `# Heading` sets the category, and `12:34` means minutes:seconds.
 - **CSV:** needs a `title` column. Optional: `category`, `length`, `pages`, `due`, `from`, `priority`, `type`, `link`, `note`.
 
-[`examples/study-plan.json`](examples/study-plan.json) is a complete plan (Rust, Design Patterns, QNX and CCNA v2.0, with practice, projects, weekly reviews, prayer times, Ramadan and Eid). Load it with **Data → Import a plan or backup**.
+[`examples/study-plan.json`](examples/study-plan.json) is a complete plan (Rust, Design Patterns, QNX and CCNA v2.0, with practice, projects, weekly reviews, prayer times, Ramadan and Eid). Load it with **Settings → Import a plan or backup**.
 
 ### Upgrading from an earlier version
 
@@ -134,14 +160,14 @@ There are two ways, both free. GitHub is recommended: your plans are encrypted, 
 |---|---|---|
 | Who can read the plans | Only someone with your passcode | Anyone who knows your project and room ID |
 | Changes arrive | Within about 30 seconds | Almost at once |
-| Earlier versions | Every save, under **Data → Earlier versions of this plan** | None |
+| Earlier versions | Every save, under **Settings → Earlier versions of this plan** | None |
 | Upkeep | A new key when the old one expires | None |
 
 ### GitHub
 
 1. On GitHub, create a **private** repository, for example `planner-data`. Leave it empty. Do not use the repository that holds the app.
 2. Under **Settings → Developer settings → Personal access tokens → Fine-grained tokens**, generate a key. Choose **Only select repositories** and pick that repository. Under **Repository permissions**, set **Contents** to **Read and write**. Copy the key.
-3. In the app, open **Data → Sync between devices → GitHub**. Enter the repository as `yourname/planner-data`, the key and a new passcode of at least 10 characters.
+3. In the app, open **Settings → Sync between devices → GitHub**. Enter the repository as `yourname/planner-data`, the key and a new passcode of at least 10 characters.
 4. On every other device, choose **Setup code**. Paste the code that the first device shows under **Setup code for another device**, and type the same passcode. On an iPhone, do this in the Home Screen app: Safari keeps separate storage.
 
 **Write the passcode down.** Nobody can reset it. If you lose it, your plans are still on your devices: create a new empty repository and connect again.
@@ -167,7 +193,7 @@ Firebase's free Spark plan is enough for this and has no time limit. The 30-day 
    }
    ```
    These rules do not expire. Anyone who knows your project and room ID can still read and change the plan. Use a room ID that is hard to guess, or add Firebase Auth.
-3. In **Data**, paste the web app config as JSON (double quotes around keys, no trailing comma), enter the same room ID on each device, and press **Connect**.
+3. In **Settings**, paste the web app config as JSON (double quotes around keys, no trailing comma), enter the same room ID on each device, and press **Connect**.
 
 All plans are synced. A device that joins a room keeps its own plans and gets the others. Deleting a plan removes it from every device, but its cloud copy stays in Firestore until you delete it in the console.
 

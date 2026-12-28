@@ -2,7 +2,7 @@
 
 | Layer | Command | Covers |
 |---|---|---|
-| Unit tests | `node --test` | Prayer times, routines, scheduling, import, merging, plan sets, encryption and conflicts against a pretend GitHub |
+| Unit tests | `node --test` | Prayer times, special times, routines, scheduling, moves taken back, import, merging, plan sets, encryption and conflicts against a pretend GitHub |
 | Syntax | `node --check frontend/app.js` | `app.js` has no unit tests |
 | Plan files | `node .claude/skills/build-plan/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
 | Browser checks | See below | Everything in `app.js`: clicks, dragging, dialogs, reloads, sync |
@@ -21,12 +21,18 @@ A Node script of about 100 lines, no packages:
 5. Collect `Runtime.exceptionThrown`. Any page error fails the run.
 6. Stop after 55 seconds in any case, and end only the browser the script started.
 
-Give every script its own ports, so several can run at once. More than about four browsers together makes them fail from load alone; run a failed one again by itself before looking for a bug.
+Give every script its own ports, so several can run at once. More than about three browsers together makes them fail from load alone; run a failed one again by itself before looking for a bug. Wait for a result, not for a fixed time.
+
+Only the visible tab is drawn, and the inside of a day, story or "More" section is built when it is opened. A check has to go there first.
 
 - **Two devices:** serve the same app on two ports. Each has its own storage.
 - **Pretend GitHub:** a few routes on the same server that keep files and versions, and answer 409 to an outdated save, like the real one. Point the app at it while serving `vault.js`.
 - **Other days:** replace `Date` before the app loads, with an offset the test can move.
-- **Layout:** take screenshots at 375, 768 and 1280 pixels and look at them.
+- **Layout:** take screenshots at 375, 768 and 1280 pixels, in both themes, and look at them.
+- **Contrast:** for every visible text, field and symbol, compare its colour with the background behind it, including transparency. Text needs 4.5, large text and symbols 3.
+- **iPhone and paper:** pretend a Home Screen app (`navigator.standalone`) and a notch (`Emulation.setSafeAreaInsetsOverride`), and look at the print view in the dark theme.
+- **Two versions at once:** update one of two synced devices. The old one must ask for the update and overwrite nothing.
+- **Speed:** measure a tick and a move with a plan of several hundred sessions. Both should stay under 0.1 seconds on a computer.
 
 ## Stress test
 
@@ -37,7 +43,9 @@ Random actions in the real app: add, move, resize, tick, delete, postpone, undo,
 - A moved session is where it was put, and later work does not overtake it.
 - The session in progress stays where it is.
 - Finished sessions, events and routines never disappear.
-- Undo brings back exactly the plan from before.
+- Undo brings back exactly the plan from before, and so does moving a session and putting it back.
+- The message says what happened: where the session went, and why not where it was wanted.
+- A day off has no work left.
 - Nothing is planned in the past, and missed work is announced.
 
 Run it with several seeds after every change to planning. When it finds something, first check whether the test's own rule is wrong; both happened here.

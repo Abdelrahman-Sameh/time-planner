@@ -10,7 +10,7 @@ Steps for running the planner. `OWNER` is the GitHub account name.
 | The live site | `https://OWNER.github.io/time-planner/`, published by GitHub Pages from `master`, folder `/ (root)` | Everyone; it holds no plans |
 | Plans | Browser storage on each device | That browser |
 | Synced plans | Private repository, for example `planner-data`, encrypted | Only with the passcode |
-| Plan files | The folder picked under **Data → Save plans as files** | Whoever can open the folder |
+| Plan files | The folder picked under **Settings → Save plans as files** | Whoever can open the folder |
 
 There is no server, and nothing to pay or renew except the GitHub key, if it has an end date.
 
@@ -18,7 +18,7 @@ There is no server, and nothing to pay or renew except the GitHub key, if it has
 
 ## Put a change live
 
-1. If the data format changed, export the plans first: **Data → Export this plan (.json)**.
+1. If the data format changed, export the plans first: **Settings → Export this plan (.json)**.
 2. Run `node --test` and the browser checks ([TESTING](TESTING.md)).
 3. Commit on `master` and push. Pushing changes the live site, usually within two minutes.
 4. Compare the live files with the commit:
@@ -36,8 +36,8 @@ If the change raised `VERSION`, do not go back: plans saved in the newer format 
 ## Set up a new device
 
 1. Open the site. On an iPhone, add it to the Home Screen first and continue inside that app, because Safari keeps separate storage.
-2. On a device that already syncs: **Data → Setup code for another device**.
-3. On the new device: **Data → Sync between devices → Setup code**. Paste the code and type the passcode.
+2. On a device that already syncs: **Settings → Setup code for another device**.
+3. On the new device: **Settings → Sync between devices → Setup code**. Paste the code and type the passcode.
 4. Tick a session on one device and check that it appears on the other within about 30 seconds.
 
 First-time setup is in the [README](../README.md#sync-between-devices-optional).
@@ -52,8 +52,8 @@ First-time setup is in the [README](../README.md#sync-between-devices-optional).
 | "That repository is public" | Plans would be stored in a public place | Make the repository private |
 | "Plan files but no lock file" | `data/key.json` was deleted | Restore it from the repository's history |
 | Passcode lost | Nobody can reset it | Plans are still on the devices. Create a new empty repository and connect again |
-| Plan files have an old date | The browser wants permission again | **Data → Save plans as files → Continue saving**, or choose the folder again |
-| A plan was changed or emptied by mistake | | **Undo**, or **Data → Earlier versions of this plan** if it syncs through GitHub |
+| Plan files have an old date | The browser wants permission again | **Settings → Save plans as files → Continue saving**, or choose the folder again |
+| A plan was changed or emptied by mistake | | **Undo**, or **Settings → Earlier versions of this plan** if it syncs through GitHub |
 | A plan was deleted by mistake | | Import its file from the "Deleted plans" subfolder |
 | The app still looks old | The old page is still open | Close it completely and open it again |
 

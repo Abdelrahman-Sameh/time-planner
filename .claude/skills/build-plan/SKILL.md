@@ -5,7 +5,7 @@ description: Build or change a ready-to-import plan JSON for this planner from a
 
 # Build a plan file
 
-The result is a JSON file the user loads with **Data → Import a plan or backup**, then **Add as a new plan**, or **Update the plan I have** for a new version of one that is already in the app.
+The result is a JSON file the user loads with **Settings → Import a plan or backup**, then **Add as a new plan**, or **Update the plan I have** for a new version of one that is already in the app.
 
 ## 1. Get the material
 
@@ -20,7 +20,7 @@ The result is a JSON file the user loads with **Data → Import a plan or backup
 - Add practice after videos (about 35% of the video time), a project per course, and a short weekly review as its own high-priority story. Say that these are estimates.
 - Give every practice step a concrete exercise, not "redo the examples".
 - For a certification, read the official exam topics first and check whether the exam version changes before the planned date.
-- Put `rules.prayer` (city, method) and known holidays, Ramadan and Eid in the rules; mark lunar dates as expected.
+- Put `rules.prayer` (city, method) in the rules, and leave or trips in `rules.periods`: one entry per period, made with `PlannerStore.newPeriod("leave")`, with hours for each weekday inside it. Ramadan and the Eids are already there with predicted dates; only set their hours. One changed day goes into `rules.days`.
 - Mark material of unknown length in the step's note and tell the user.
 - Finished material: add it as `done` slots with full `credit`, not by leaving it out.
 - Series: `rules.mode = "sequential"`, order = queue order. Parallel: `"balanced"`, one category per lane.
@@ -29,7 +29,7 @@ The result is a JSON file the user loads with **Data → Import a plan or backup
 
 ## 3. Generate it
 
-Write a Node script outside the repo. Set `global.window = {}`, require `frontend/prayer.js`, `routines.js`, `scheduler.js`, `store.js` and `importer.js`, in that order, then:
+Write a Node script outside the repo. Set `global.window = {}`, require `frontend/prayer.js`, `days.js`, `routines.js`, `scheduler.js`, `store.js` and `importer.js`, in that order, then:
 
 1. Build the state and pass it through `PlannerStore.normalize(state, today)`.
 2. `PlannerEngine.generateSchedule(rules, PlannerStore.planQueue(state), doneDays, { today, nowMin })`; stop if `unscheduled` is not empty.

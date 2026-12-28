@@ -18,16 +18,34 @@ Most planning bugs were one mistake in different clothes: **a replan quietly und
 - The session in progress stays where it is.
 - Work that no longer fits is reported, never dropped.
 - Moved sessions that were missed, or whose task was deleted, need an answer too.
-- A day does not end at midnight for someone who works until 02:00.
+- A day does not end at midnight for someone whose hours run past it.
 - Updates from another device must wait while the user is typing.
+
+**Better than checking each case: work the plan out from its inputs every time.** "Take it back and the old plan must return" was one test that found what all the single rules had missed.
 
 Other rules that paid off:
 
+- An Undo that restores everything must disappear at the next change, or it removes that one too.
+- After an action, say what really happened, by comparing before and after. "Moved to 11:30. The other 28 minutes follow after Dhuhr" is worth more than "Saved".
+- When entries need odd names to be told apart, such as "Ramadan, Saturday", the data model is missing a level.
 - Link by id, never by title.
 - Store what was credited, not only what was planned, so finished work survives changes in pace.
 - Compute learned values each time and do not store them. There is then nothing to migrate or merge.
 - Change what the app planned freely; change what the user typed only after they agree.
 - Offer Undo for everything that removes or replans.
+
+- **Test the random test.** Ours repeated itself after 10,466 numbers, because the generator multiplied numbers too large for JavaScript to hold exactly. Different seeds ran the same cases, and the counts looked impressive. `Math.imul` fixed it, and the next run found a bug. Print a few cases and look for repeats.
+
+## Interface
+
+- Decide what colour means before choosing colours. Then keep everything else neutral.
+- Dark mode is its own palette: dark grey rather than black, softer colours, and its own check.
+- Measure contrast with a script that reads the finished page, in both themes. It found faint text that looked fine in pictures, mostly where something was made transparent to look quiet.
+- Put the theme on the page before the first paint, or dark mode starts with a white flash.
+- Printing has its own colours. Look at the print view in both themes.
+- Look at real screens with real data, and at an empty plan, a full one and a phone.
+- When a check is slow, measure before raising its time limit. The app itself was slow.
+- Draw only what can be seen. Hidden tabs and closed sections cost as much as visible ones.
 
 ## Data and sync
 
@@ -42,6 +60,7 @@ Other rules that paid off:
 - Free for public repositories only. Making the app's repository private takes the site down. Keep code and data in separate repositories, so the data can be private.
 - **All `OWNER.github.io/NAME` sites share one browser storage.** Prefix every key, load no third-party code, never clear storage that is not yours. It also means data follows the app to a new name.
 - iPhone: Safari and a Home Screen app have separate storage. Do the setup inside the Home Screen app.
+- iPhone: the icon and the style of the clock area are read once, when the app is added to the Home Screen. Later changes reach only new installations, so the page has to work with the old setting.
 - Commits publish the author's email address. Set the `noreply` address before the first push.
 - Before each push, read the examples, tests and documents too. A search for emails, keys and links does not find someone's real hours, city or habits. Build examples with a script that replaces them.
 - What was pushed once stays in the history. Checking before the first push is much cheaper than cleaning up afterwards.
