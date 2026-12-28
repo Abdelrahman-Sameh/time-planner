@@ -3,6 +3,8 @@
 window.PlannerTheme = (function () {
   var KEY = "study_planner_theme", SUN = "time_planner_sun"; // "rise,set" of the last day the app was open, in minutes
   var root = document.documentElement, device = window.matchMedia("(prefers-color-scheme: light)");
+  var onHomeScreen = !!navigator.standalone; // only iPhone and iPad have this; the clock is always white there, see styles.css
+  if (onHomeScreen) root.classList.add("home-screen");
 
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
@@ -26,7 +28,7 @@ window.PlannerTheme = (function () {
   function apply() {
     var light = isLight(), meta = document.querySelector("meta[name=theme-color]");
     root.dataset.theme = light ? "light" : "dark";
-    if (meta) meta.content = light ? "#edf1f3" : "#12171c"; // the page colour, so that the phone's status bar belongs to it
+    if (meta) meta.content = light && !onHomeScreen ? "#edf1f3" : "#12171c"; // the page colour, so that the phone's status bar belongs to it
     return light;
   }
   function set(c) { write(KEY, c); return apply(); }
@@ -37,5 +39,7 @@ window.PlannerTheme = (function () {
 
   apply();
   if (device.addEventListener) device.addEventListener("change", apply);
+  window.addEventListener("beforeprint", function () { root.dataset.theme = "light"; }); // paper is white
+  window.addEventListener("afterprint", apply);
   return { choice: choice, set: set, apply: apply, sun: sun };
 })();

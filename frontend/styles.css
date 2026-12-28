@@ -64,6 +64,11 @@ form.row { margin-bottom: 0; }
 
 /* --- Top bar --- */
 .topbar { position: sticky; top: 0; z-index: 30; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 24px 10px; }
+/* On the iPhone's Home Screen the clock and the battery are white in every theme, and iOS keeps that until the app is added
+ * again. So what lies behind them stays dark in the light theme too: the page behind the bar, and the top of the bar itself. */
+.home-screen[data-theme="light"] { background: #12171c; }
+.home-screen[data-theme="light"] body { min-height: 100vh; background: linear-gradient(var(--bg), var(--bg)); }
+.home-screen[data-theme="light"] .topbar { background: #12171c linear-gradient(#12171c env(safe-area-inset-top), var(--bg) 0); box-shadow: 0 -60px #12171c; padding-top: calc(env(safe-area-inset-top) + 10px); }
 .topbar-inner { display: flex; align-items: center; gap: 12px; max-width: 1072px; margin: 0 auto; }
 .container { max-width: 1120px; margin: 0 auto; padding: 8px 24px 56px; }
 #addBtn { display: none; }
@@ -532,5 +537,5 @@ dialog p.muted { margin-bottom: 10px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print {
   .no-print, .topbar, .bottom-nav { display: none !important; }
-  :root { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --line: #ccc; color-scheme: light; }
+  :root[data-theme] { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --line: #ccc; color-scheme: light; }
 }
