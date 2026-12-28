@@ -77,8 +77,29 @@ Asked for: a better interface, mainly colours and dark mode; an explanation of e
 - **Speed.** A slow browser check led to a real problem: every tick rebuilt hundreds of hidden forms.
 - **Checked** by unit tests, random actions, a script that measures the contrast of every text on every screen, and one device updated before the other.
 
-The data format is now version 7, so every device has to reload the app before editing.
+The data format is now version 7, so every device has to reload the app before editing. It went live the same day. For some hours the plans' repository showed nothing new, which was right: it changes only when the app saves a plan. After the first edit in the new version, the saves appeared.
+
+## 13. Complete documents, checked by tests, and a tidy folder (28 December)
+
+Asked for: full documentation in Markdown that can be read back in every later chat, and a clear folder structure that fits the names of the repositories.
+
+- Added four pages: [STRUCTURE](STRUCTURE.md), [CODE-MAP](CODE-MAP.md), [DATA-FORMAT](DATA-FORMAT.md) and [REQUIREMENTS](REQUIREMENTS.md).
+- Added `tests/docs.test.js`, because documents that nobody checks go out of date without a sign.
+- Until then the public repository was the project folder itself, with private files inside it that git was told to ignore. The folder still had the app's old name, which by now belonged to the private backup. Now the repository has its own folder, `time-planner/`, and private files lie beside it. Nothing had to be renamed, so the save folder, the chats and the site were not affected.
+- The move was rehearsed on a copy, with all tests, before the real one.
 
 ## Where it stands
 
-Live, free, used on a computer and a phone. Open points are in [DECISIONS](DECISIONS.md#known-limits).
+As of 28 December 2026:
+
+| Part | State |
+|---|---|
+| App | Live and free, used on a computer and a phone |
+| Data format | Version 7 |
+| Sync | Through a private GitHub repository. Saves in the new format have arrived there |
+| Firebase | Still in the code, to be removed once nobody uses it |
+| Tests | Unit tests, a test for these documents, and browser checks beside the repository |
+| Open points | [REQUIREMENTS](REQUIREMENTS.md#open) |
+| Known limits | [DECISIONS](DECISIONS.md#known-limits) |
+
+Update this table with every finished stage.

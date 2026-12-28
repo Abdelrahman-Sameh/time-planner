@@ -1,0 +1,80 @@
+# Requirements
+
+What was asked for, where it lives, and what checks it. New wishes are added here, so later changes do not undo them by accident.
+
+Text in `code` in the last column is the name of a test, or its beginning. "Browser" means a check in a real browser as described in [TESTING](TESTING.md). `tests/docs.test.js` makes sure that the named tests exist.
+
+## Ground rules
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| Free, now and later: no paid service, no server | GitHub Pages and a private repository; see [DECISIONS](DECISIONS.md) | |
+| Generic: any plan, no built-in courses or habits | Presets in `store.js` only | Reading what is committed |
+| Personal data never becomes public | [OPERATIONS](OPERATIONS.md#keep-the-private-files-safe) | Reading and scanning before each push |
+| Folders are clear and match the names of the repositories | [STRUCTURE](STRUCTURE.md) | `docs: every folder and file at the top of the repository` |
+| Everything is written down in Markdown, to be read again in later chats | [Index](README.md) | `docs: every link leads somewhere`, `docs: the code map lists exactly` |
+| Easy to use: any change, and the app does the rest | `inputsChanged()` | Browser |
+| Works on a computer and an iPhone, offline too | `sw.js`, `styles.css` | Browser at phone width; a real iPhone only by the user |
+| Can become a phone app later | No framework, relative paths | |
+
+## Days and times
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| Work week Sunday to Thursday by default, changeable | `defaultRules`, `TEMPLATES` | `weekdays with the same hours are shown as one row` |
+| Days in simple terms: usual week, Friday and Saturday, annual leave, special events | `days.js` | `days off are skipped, and one-day changes win` |
+| One entry per special time, with clear names | `rules.periods` | `version 6 plans: split-up entries become one period each` |
+| Ramadan and the Eids predicted, and correctable | `YEARS` in `days.js` | `Ramadan and the Eids are found for every year` |
+| Prayer times always on, exact for the place, and adjustable | `prayer.js` | `prayer times match published ones` |
+| Nothing is ever planned during a prayer | `blocksFor` | `nothing is ever planned during a prayer, all year round` |
+| More time around prayers in Ramadan | `rules.prayer.ramadan` | `in Ramadan there is time for suhoor` |
+| Hours can run past midnight | `at` beyond 1440 | `last night's hours still count after midnight` |
+
+## Planning
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| One subject after another by default; sharing time is a choice | `rules.mode` | `balanced mode shares time` |
+| Big goals split into steps | Stories | `stories: steps inherit dates and priority` |
+| Changing hours or tasks rearranges everything | `inputsChanged()` | `changing a prayer time or its length moves the plan` |
+| Moving a session moves what comes after it that day | `wish`, `waitFor` | `moving the first session later moves the work after it too` |
+| A change that is taken back leaves no trace | [CLAUDE.md](../CLAUDE.md), "Scheduling" | `moving a session and putting it back gives exactly`, `random changes taken back step by step` |
+| Nothing stays cut in two without reason | `join` | `work cut off a session the user moved comes back` |
+| No work disappears silently | `unscheduled` | `nothing is silently dropped` |
+| The app says where a session went, and why | `whereItWent()` | Browser |
+| Late changes are easy: interruption, extra time, not today, day off | `interrupt`, `extraTime`, `postponeSlot`, `takeDayOff` | `a day off moves placed sessions away` |
+
+## Every day
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| Daily, weekly, monthly and yearly routines | `routines.js` | `routines fall on the right days` |
+| The app adapts by itself and never gets the user stuck | `adapt.js`, `newDay()` | `adapt: a finished day is recorded once` |
+| What the user typed changes only when they agree | Suggestions with Undo | `adapt: suggestions appear only with enough evidence` |
+| Folders, videos, books, CSV and lists become tasks | `importer.js` | `import: files by file or by folder` |
+
+## Plans and safety
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| Several plans side by side; old ones stay | `library.js` | `library: plans are stored side by side` |
+| One named JSON file per plan, always up to date | `autosave.js` | `plan files get safe, unique names`; browser |
+| Importing the same plan again updates it | Import dialog | Browser |
+| Every change is saved at once | `persist()` | Browser, with a reload |
+| Progress reaches the other device by itself | `githubSync` | `merge: offline edits are pushed`; two devices in a browser |
+| Plans cannot be read by strangers | `vault.js` | `vault: a second device reads what the first one wrote` |
+| Older plans keep working | `MIGRATIONS` | `v1 plans migrate with progress` |
+
+## Look
+
+| Requirement | Where | Checked by |
+|---|---|---|
+| Good colours, and a real dark mode | `styles.css`, `theme.js` | Contrast script |
+| A colour per subject, freely chosen | Stories, categories | `every story has a colour` |
+| Friendly to look at and quick | Today: sky, timeline, week strip | Pictures of every screen; speed script |
+
+## Open
+
+- **Never tested by the makers:** a real iPhone, and notifications while the app is closed (not possible without a phone app).
+- **For whoever uses it:** calculated times can differ by a few minutes from a local timetable, and the first day of Ramadan or an Eid by a day. Both can be corrected under **Planner → Days and times**.
+- **Later:** remove Firebase once nobody uses it ([steps](OPERATIONS.md#retire-firebase)); a phone app ([ideas](DECISIONS.md#possible-next-steps)).

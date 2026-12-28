@@ -75,4 +75,7 @@ Other rules that paid off:
 - Give click-by-click steps with the names on the screen. After each "done", check what can be checked from outside, instead of assuming it worked.
 - Retire the old thing last, and prefer reversible steps: make private rather than delete.
 - Say what was not tested.
+- **A folder that is on GitHub has the name of its repository, and private files lie beside it, not inside.** Here the public repository was the project folder itself, and only a local ignore list kept private files out of it. A fresh clone would not have had that list.
+- Scripts should find the project from their own location. A fixed path in 14 of them stood in the way of tidying up.
+- Write down each wish of the user with the test that protects it. Otherwise a later change undoes it, and nobody notices until the user does.
 - A plan's finish date depends on when it is imported. Tell the user it can move by a few days.

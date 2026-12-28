@@ -38,6 +38,9 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Adapt alone, or only suggest? | The app changes what it planned itself (when, how long, how much). What the person typed changes only after they accept a suggestion, with Undo. |
 | Simple counts instead of AI | Free, private, offline, and every adjustment can be explained in one sentence. Medians and limits keep one odd day from changing much. |
 | Learned values are computed, not stored | They always match the history, need no merging, and disappear when learning is switched off. |
+| Documents are compared with the code by a test | They are the memory between chats, so a wrong page does more harm than a missing one. Lists of functions and fields are the part that goes stale first, and the part a test can check. |
+| Private files lie beside the repository, not in an ignored folder inside it | An ignore list is one mistake away from a leak, and a fresh clone does not have it. |
+| Everything the site needs stays at the top of the repository | Published from a branch, GitHub Pages serves either the top or a folder called `docs`, and that name is taken by the documentation. |
 | One working branch, small commits | A branch per feature meant changing the Pages setting every time. Commits are enough to trace and undo changes. |
 
 ## How the colours were made

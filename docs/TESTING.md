@@ -3,12 +3,13 @@
 | Layer | Command | Covers |
 |---|---|---|
 | Unit tests | `node --test` | Prayer times, special times, routines, scheduling, moves taken back, import, merging, plan sets, encryption and conflicts against a pretend GitHub |
+| Documents | `node --test tests/docs.test.js` (part of `node --test`) | Links, functions, fields, storage keys, folders and names in `docs/` match the code |
 | Syntax | `node --check frontend/app.js` | `app.js` has no unit tests |
 | Plan files | `node .claude/skills/build-plan/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
 | Browser checks | See below | Everything in `app.js`: clicks, dragging, dialogs, reloads, sync |
 | Live site | `bash .claude/skills/planner-feature/check-live.sh` | The published files are the tested ones |
 
-The browser checks are not in this repository, because they use private plan files. The recipe below is enough to write them again.
+The browser checks are not in this repository, because they use private plan files. The owner keeps them beside it, see [STRUCTURE](STRUCTURE.md). The recipe below is enough to write them again.
 
 ## Browser checks without dependencies
 

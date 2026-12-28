@@ -10,7 +10,7 @@ The result is a JSON file the user loads with **Settings → Import a plan or ba
 ## 1. Get the material
 
 - Local folder: list it. CSV or text: `PlannerImporter.textToTasks(text, rules, today)`.
-- Private Google Drive folder: you cannot open it. Give the user `list-drive.gs` from this folder with their folder ID filled in; they run it at script.google.com and save `drive-plan.csv` in the project folder.
+- Private Google Drive folder: you cannot open it. Give the user `list-drive.gs` from this folder with their folder ID filled in; they run it at script.google.com and save `drive-plan.csv` in the private folder beside this repository, `../my-notes/drive/`.
 - Ask only for what changes the plan: what is already finished, the order, and any deadline.
 
 ## 2. Structure it
@@ -46,7 +46,7 @@ It must report 0 problems. For a series plan, also check that the story order is
 ## 5. Hand it over
 
 - One file per plan, with a distinct `rules.name`. For a new version of a plan, keep its `planId` and take hours and progress from the user's latest file, or their changes are lost.
-- Do not write into the folder the app saves to; those files are the user's live data. Use a subfolder.
+- Do not write into the folder the app saves to; those files are the user's live data. Use `../my-notes/new-plans/`.
 - Finish dates move by a few days if the plan is imported later than it was made, because the app lays it out again from that moment. Say so.
-- Never commit plan files, CSVs or folder IDs: the repo is public and they hold private links. Add them to `.git/info/exclude`.
+- Never commit plan files, CSVs or folder IDs: the repo is public and they hold private links. Keep them in `../my-notes/`, outside the repository (`docs/STRUCTURE.md`). The fields of a plan are in `docs/DATA-FORMAT.md`.
 - Report the finish date per story, what you assumed, and that imported files are starting copies which do not update.

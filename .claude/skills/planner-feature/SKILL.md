@@ -5,7 +5,18 @@ description: Workflow for changing this planner app safely - code, tests, browse
 
 # Change the planner
 
-Read first: `CLAUDE.md` (architecture and state rules), then in `docs/`: `DECISIONS.md` (why), `LESSONS.md` (mistakes to avoid, above all "Planning and state"), `OPERATIONS.md` (going live, sync problems, moving). `docs/README.md` says which fact belongs in which file.
+Read first, in `docs/`:
+
+| For | Read |
+|---|---|
+| Every change | `REQUIREMENTS.md`: what the user asked for, so that it is not undone. "Where it stands" in `HISTORY.md` |
+| Finding the place | `CODE-MAP.md`, starting with its first table |
+| A field, a key, the format | `DATA-FORMAT.md` |
+| Planning, moving, sync | `LESSONS.md`, "Planning and state"; the reasons in `DECISIONS.md` |
+| A new file or folder, a repository | `STRUCTURE.md` |
+| Going live, sync problems, moving | `OPERATIONS.md` |
+
+`CLAUDE.md` has the rules for the code. `docs/README.md` says which fact belongs in which file.
 
 1. **Do not create a new branch for each change.** Keep working on the current branch and make small, clear commits. Create a branch only when the user asks. Ask before pushing to the branch that serves the live site (Settings → Pages).
 2. **Code.** Easy to miss:
@@ -16,9 +27,9 @@ Read first: `CLAUDE.md` (architecture and state rules), then in `docs/`: `DECISI
    - never edit other slots to make room: change an input and call `generateSchedule`, so that every change can be taken back
    - a `renderX()` for a tab starts with `hidden(NAME)`; what is inside a `<details>` goes into `lazy()`
    - colours only through the variables in `styles.css`, for both themes
-3. **Test.** `node --test`, plus `node --check frontend/app.js`. `app.js` has no unit tests, so try UI changes in a real browser at desktop and phone width (375px), light and dark, including a reload, and check for page errors. After a change to planning, run the stress test described in `docs/TESTING.md` with several seeds. If the git-ignored folder `my-notes/` exists, its README lists ready browser checks and the stress test; otherwise `docs/TESTING.md` explains how to write them. Run the stress test after every change to planning, and at most four browsers at once.
+3. **Test.** `node --test`, plus `node --check frontend/app.js`. `app.js` has no unit tests, so try UI changes in a real browser at desktop and phone width (375px), light and dark, including a reload, and check for page errors. After a change to planning, run the stress test described in `docs/TESTING.md` with several seeds. If the private folder `../my-notes/` exists beside this repository, its README lists ready browser checks and the stress test; otherwise `docs/TESTING.md` explains how to write them. At most three browsers at once.
    - For a bug: repeat it with the reported steps and write a failing test before fixing it.
-4. **Docs.** Update `README.md` for users, `CLAUDE.md` for architecture, and the matching file in `docs/`: a row in `DECISIONS.md` for a choice, a section in `HISTORY.md` for a finished stage, a line in `LESSONS.md` for a mistake.
+4. **Docs, in the same commit.** `README.md` for users, `CLAUDE.md` for rules of the code, and in `docs/`: a row in `REQUIREMENTS.md` for a new wish with its test, in `CODE-MAP.md` for a public function, in `DATA-FORMAT.md` for a field or key, in `DECISIONS.md` for a choice; a section in `HISTORY.md` for a finished stage; a line in `LESSONS.md` for a mistake. `tests/docs.test.js` finds missing functions, fields, keys, folders and dead links, but not sentences that are no longer true.
 5. **Check what you commit.** The repo is public: no plan files, CSVs, room IDs, Firebase config or private links, and no real hours, city or habits of a person in examples, tests or docs.
 6. **After an approved push**, run `bash .claude/skills/planner-feature/check-live.sh`. It waits for GitHub Pages and compares every live file with the commit.
 7. **Tell the user what to do**: export the plan first, then reload every device before editing if the format changed. State what was not tested, such as a real iPhone or a real Firebase project.

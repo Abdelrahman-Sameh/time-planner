@@ -51,6 +51,7 @@ First-time setup is in the [README](../README.md#sync-between-devices-optional).
 | "GitHub could not find that repository" | Wrong name, or the key does not cover it | Check the name and the key's repository list |
 | "That repository is public" | Plans would be stored in a public place | Make the repository private |
 | "Plan files but no lock file" | `data/key.json` was deleted | Restore it from the repository's history |
+| `planner-data` shows no new commit | The app saves only when a plan changes, about 5 seconds after the last edit. Publishing a new version of the app changes nothing there | Tick a session, wait for **Synced**, and look for a new "Update plan". The files are encrypted, so only the time tells you something |
 | Passcode lost | Nobody can reset it | Plans are still on the devices. Create a new empty repository and connect again |
 | Plan files have an old date | The browser wants permission again | **Settings → Save plans as files → Continue saving**, or choose the folder again |
 | A plan was changed or emptied by mistake | | **Undo**, or **Settings → Earlier versions of this plan** if it syncs through GitHub |
@@ -72,7 +73,24 @@ Used for `Study-Planner` → `time-planner`. The order matters: nothing is retir
 9. Check that plan files are still being written, by their dates.
 10. Only then make the old repository **private**. That takes its site down and can be undone; deleting it cannot.
 
-Do not rename the storage keys, the save folder or the local project folder during a move. They are not visible, and renaming them loses settings.
+Do not rename the storage keys, ever: that loses settings. Move folders on the computer separately, before or after, so that a problem has one possible cause.
+
+## Move or rename a folder
+
+What hangs on a path, and is not in the code:
+
+| Folder | What hangs on it |
+|---|---|
+| The save folder | The browser's permission. After a move: **Settings → Save plans as files → Choose folder**. The files are recognised by their `planId`, so none is written twice |
+| The project folder | Claude Code keeps chats and memory under its path, in `~/.claude/projects/`. Copy the `memory` folder to the entry of the new path |
+| `time-planner/` | Nothing on the site. Scripts and skills outside the repository can name it, so search them for the old path |
+
+1. Commit, and back up the private files.
+2. Rehearse on a copy, with the tests.
+3. Close what has the folder open.
+4. Move, then run the tests from the new place.
+
+A repository is renamed on GitHub under **Settings → General → Repository name**, then `git remote set-url NAME ADDRESS` on the computer. GitHub forwards the old address until another repository takes that name. Never rename `time-planner` this way: it is the web address, so follow [Move to another repository or name](#move-to-another-repository-or-name).
 
 ## Remove something private from the public repository
 
@@ -88,7 +106,7 @@ A new commit removes it from the files, but not from the history.
 
 ## Keep the private files safe
 
-Files that git ignores exist only on one computer: notes, plan files, browser checks and local tags. Keep a copy somewhere private, and compare it after bigger changes. Never use the public repository for it.
+Files outside the public repository exist only on one computer: notes, plan files, browser checks. So do local tags. Keep a copy somewhere private, and compare it after bigger changes. Never use the public repository for it.
 
 To see whether plans are synced, compare the time of the last change in the app with the last commit in `planner-data`. The date of a plan file is no proof: the app also rewrites files that did not change.
 
