@@ -47,6 +47,9 @@ Other rules that paid off:
 - When a check is slow, measure before raising its time limit. The app itself was slow.
 - Draw only what can be seen. Hidden tabs and closed sections cost as much as visible ones.
 
+- **Ten warnings with one cause are one warning.** After a change of hours, every later subject reported its due date, each with a button that would have made things worse for the others. Say it once, with the way out next to it.
+- When a setting changes, look at everything that was set with the old value in mind. Here these were the due dates.
+
 ## Data and sync
 
 - Give the format a version number at once. Older versions must refuse newer data, not overwrite it.

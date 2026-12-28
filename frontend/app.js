@@ -135,7 +135,7 @@
     var held = typing(), open = held ? S.clone(state) : state, told = [];
     var plans = allPlans().filter(readyToShare).map(function (p) { return p === state ? open : p; });
     F.align(plans).forEach(function (x) {
-      var p = x.plan, was = finishOf(p), left = [];
+      var p = x.plan, was = finishOf(p), missed = A.late(p).length, left = [];
       if (p === open && held) return whenIdle(share);
       if (x.moved && p.rules.auto) {
         var out = E.generateSchedule(A.rules(p), S.planQueue(p), p.schedule, clock());
@@ -155,8 +155,8 @@
       if (!x.moved) return;
       send(p);
       if (x.keys.every(function (k) { return k.slice(0, 5) === "tick:"; })) return; // a routine says enough by itself
-      var now = finishOf(p);
-      told.push("“" + p.rules.name + "”" + (left.length ? ", which has no free time left for " + left.length + (left.length === 1 ? " task" : " tasks") : now && was && now !== was ? ", which now finishes " + prettyDate(now) + ", not " + prettyDate(was) : ""));
+      var now = finishOf(p), late = A.late(p).length, moved = now && was && now !== was;
+      told.push("“" + p.rules.name + "”" + (left.length ? ", which has no free time left for " + left.length + (left.length === 1 ? " task" : " tasks") : moved ? ", which now finishes " + prettyDate(now) + ", not " + prettyDate(was) : "") + (late > missed ? (moved || left.length ? " and" : ", which") + " misses " + late + (late === 1 ? " due date" : " due dates") : ""));
     });
     unsettled = F.differences(plans);
     if (tell && told.length) addToToast(told.length > 1 ? "The same in all " + (told.length + 1) + " plans." : "The same in " + told[0] + ".");
@@ -654,17 +654,79 @@
       replan();
     });
   }
-  /** target: { id, due, title, story }. Changes the plan only if that makes it finish in time. */
-  function rescueNow(target, how) {
-    var fix = A.rescue(state, target, how, clock());
-    if (!fix) return toast(how === "first" ? "Even done first it would be late. Add time, or move the due date" : "Even 2 more hours a day are not enough. Move the due date, or make the work shorter");
-    undoable(fix.first ? "“" + target.title + "” goes first and finishes in time" : E.fmtDuration(fix.mins) + " more each day until " + prettyDate(target.due) + ". It finishes in time", function () {
-      A.applyRescue(state, target, fix);
-      replan();
+  // --- Replan: due dates that no longer fit, for example after a change of hours (the ways out are in adapt.js) ---
+  function takeWay(way, message) {
+    undoable(message, function () {
+      A.applyWay(state, way);
+      inputsEdited();
     });
+    renderPlanner();
   }
-  function lateBanner(text, target, first) {
-    return banner("warn", text, "Add time each day", function () { rescueNow(target, "time"); }, first && "Do it first", function () { rescueNow(target, "first"); });
+  function doFirst(item) {
+    var way = A.goFirst(state, item, clock());
+    if (way) takeWay(way, "“" + item.title + "” goes first and finishes in time"); else toast("Even done first it would be late. Replan shows what else is possible");
+  }
+  /** One notice for all missed dates: they mostly have one cause, and one answer. */
+  function lateBanner(late) {
+    var x = late[0], days = Math.max.apply(null, late.map(function (y) { return dayDiff(y.due, y.finish); }));
+    var entry = (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }), one = (x.story ? "Story “" : "“") + x.title + "” is due " + prettyDate(x.due) + " but finishes " + prettyDate(x.finish) + ".";
+    if (late.length === 1) return banner("warn", one, "Replan", openReplan, entry.priority !== "high" && "Do it first", function () { doFirst(x); });
+    return banner("warn", late.length + " due dates no longer fit your hours, by up to " + days + (days === 1 ? " day" : " days") + ". The first: " + one, "Replan", openReplan);
+  }
+  function dayDiff(a, b) { return Math.round((E.isoToDate(b) - E.isoToDate(a)) / 864e5); }
+
+  var fixedDates = {}, closerDates = false, replanRun = 0;
+  function openReplan() {
+    fixedDates = {};
+    closerDates = false;
+    $("replanDialog").showModal();
+    renderReplan();
+  }
+  /** Works out each way one after the other, so that the window stays usable on a slow phone. */
+  function renderReplan() {
+    var run = ++replanRun, late = A.late(state), ways = [], open = !!document.querySelector("#replanWays details[open]"), how = { keep: Object.assign({}, fixedDates), closer: closerDates };
+    $("replanNote").textContent = state.dirty ? "Your schedule is out of date. Press Update schedule first." :
+      late.length ? late.length + (late.length === 1 ? " due date does" : " due dates do") + " not fit your hours. Pick a way out. You can undo it." : "Every due date fits your hours. You can still set them again, for example after a change of hours.";
+    function row(title, text, label, act, more, last) {
+      return el("div", { class: "way" }, el("div", {}, el("strong", {}, title), el("div", { class: "muted" }, text), more, last), label && el("button", { type: "button", class: "btn btn-sm btn-primary", onclick: function () { $("replanDialog").close(); act(); } }, label));
+    }
+    function ends(way) { return way.finish ? " The last session is on " + prettyDate(way.finish) + "." : ""; }
+    function dates() {
+      var way = A.newDates(state, clock(), how), n = way.list.length, kept = A.late(state).filter(function (x) { return how.keep[x.id]; });
+      var most = way.list.reduce(function (a, x) { return Math.max(a, Math.abs(dayDiff(x.due, x.to))); }, 0);
+      function line(x, moves) {
+        return el("label", { class: "check way-date" }, el("input", { type: "checkbox", checked: moves, onchange: function () { if (moves) fixedDates[x.id] = true; else delete fixedDates[x.id]; renderReplan(); } }),
+          el("span", {}, x.title + " ", el("span", { class: "muted" }, moves ? prettyDate(x.due) + " → " + prettyDate(x.to) : "stays " + prettyDate(x.due))));
+      }
+      return row("Keep my hours, move the due dates", !n ? "No date has to move." : (n === 1 ? "1 date moves, by " : n + " dates move, by up to ") + most + (most === 1 ? " day" : " days") + ". That leaves about a week to spare." + ends(way) +
+        (way.late ? " " + way.late + (way.late === 1 ? " date you keep is" : " dates you keep are") + " still missed." : ""),
+        n > 0 && (n === 1 ? "Move the date" : "Move the dates"), function () { takeWay(way, (n === 1 ? "1 due date" : n + " due dates") + " moved"); },
+        n + kept.length > 0 && el("details", { open: open }, el("summary", {}, "Show the dates"), el("p", { class: "muted" }, "Untick a real deadline, such as a booked exam. It stays."), way.list.map(function (x) { return line(x, true); }), kept.map(function (x) { return line(x, false); })),
+        el("label", { class: "check way-date" }, el("input", { type: "checkbox", id: "replanCloser", checked: closerDates, onchange: function () { closerDates = !closerDates; renderReplan(); } }), "Also bring dates closer that have more than a week to spare"));
+    }
+    function longer() {
+      var way = A.moreTime(state, clock(), "long"); if (!way) return null;
+      var names = way.days.map(function (i) { return DAY_FULL[i]; }).join(" and "), most = way.days.map(function (i) { return state.rules.week[i].budget; }), same = most.every(function (m) { return m === most[0]; });
+      return row("Keep the dates, more time on " + names, E.fmtDuration(way.mins) + " more on these days" + (same ? ", up to " + E.fmtDuration(most[0] + way.mins) : "") + "." + ends(way) + (state.apart || lib.list().length < 2 ? "" : " Your hours are the same in all plans."),
+        "Add " + E.fmtDuration(way.mins), function () { takeWay(way, E.fmtDuration(way.mins) + " more on " + names + ". Every due date fits"); });
+    }
+    function daily() {
+      var way = A.moreTime(state, clock(), "each");
+      return way && row("Keep the dates, a little more every day", E.fmtDuration(way.mins) + " more on every working day until " + prettyDate(way.until) + ", in this plan only." + ends(way),
+        "Add " + E.fmtDuration(way.mins) + " a day", function () { takeWay(way, E.fmtDuration(way.mins) + " more each day until " + prettyDate(way.until) + ". Every due date fits"); });
+    }
+    var steps = state.dirty ? [] : late.length ? [dates, longer, daily] : [dates], found = 0;
+    (function next() {
+      if (run !== replanRun || !$("replanDialog").open) return;
+      var wait = steps.length > 0;
+      fill("replanWays", ways.concat(wait ? el("p", { class: "muted" }, "Working it out…") : late.length && found < 2 && !state.dirty ? el("p", { class: "muted" }, "Up to 2 more hours a day would not be enough to keep every date. Move the dates, or make the work shorter.") : []));
+      if (wait) setTimeout(function () {
+        if (run !== replanRun) return;
+        var way = steps.shift()();
+        if (way) { ways.push(way); found++; }
+        next();
+      }, 30);
+    })();
   }
 
   function renderBanners() {
@@ -680,13 +742,8 @@
     else if (missed) out.push(banner("warn", missed + (missed === 1 ? " session was" : " sessions were") + " missed. Move the work to your next free time?", "Reschedule", doReplan, missed === 1 ? "I did it" : "I did them", didMissed));
     if (carried.length) out.push(banner("", carried.length + (carried.length === 1 ? " session was" : " sessions were") + " not ticked off on " + prettyDate(carried[carried.length - 1].date) + (carried[0].date === carried[carried.length - 1].date ? "" : " and before") + ", so the work moved ahead.",
       "OK", function () { carried = []; renderBanners(); }, carried.length === 1 ? "I did it" : "I did them", didCarried));
-    E.lateItems(state.schedule, state.queue).forEach(function (l) {
-      out.push(lateBanner("“" + l.title + "” is due " + prettyDate(l.due) + " but finishes " + prettyDate(l.finish) + ".", l, state.queue.find(function (q) { return q.id === l.id; }).priority !== "high"));
-    });
-    state.stories.forEach(function (s) {
-      var finish = s.due && S.storyProgress(state, s.id).finish;
-      if (finish > s.due) out.push(lateBanner("Story “" + s.title + "” is due " + prettyDate(s.due) + " but finishes " + prettyDate(finish) + ".", { id: s.id, due: s.due, title: s.title, story: true }, s.priority !== "high"));
-    });
+    var late = A.late(state);
+    if (late.length) out.push(lateBanner(late));
     if (unscheduled.length) {
       out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ". Add availability in Planner."));
     }
@@ -1941,6 +1998,9 @@
     theme: function () { setTheme(T.apply() ? "dark" : "light"); },
     releaseAll: function () { undoable("The planner decides about every session again", function () { placedByUser().forEach(E.release); inputsEdited(); }); },
     replan: function () { doReplan(); switchTab("schedule"); },
+    openReplan: openReplan,
+    replanHours: function () { $("replanDialog").close(); switchTab("planner"); switchPart("times"); },
+    replanClose: function () { $("replanDialog").close(); },
     viewDay: function () { setView("day"); },
     viewWeek: function () { setView("week"); },
     viewMonth: function () { setView("month"); },

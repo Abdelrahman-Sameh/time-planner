@@ -87,9 +87,21 @@ Switch this on or off in **Planner → Rules → Adapting to you**, which also l
 
 - **By itself:** work left open moves to the next free time after its day, with a notice and **I did it** in case you forgot to tick it. After 5 finished sessions in a category, new sessions get the time that work really takes; use **Done** and **15 more minutes** on Today, because that is what it learns from. After two weak days in a row on the same weekday (under 60% done), that weekday is planned 20% lighter, and it fills up again after two good ones.
 - **Only if you agree:** moving a routine to the time you really do it, shortening one you keep missing, and turning something you add again and again into a routine. These appear under **Suggestions** on Today.
-- **Late work:** the warning offers **Add time each day** or **Do it first**. It changes the plan only if that makes the work finish in time.
+- **Late work:** one notice for all due dates that no longer fit, with **Replan**. If it is a single one, also **Do it first**.
 
 It uses simple counts of your own history, on your device. Prayer times and the hours you set are never changed. In a synced plan, it waits until it has the latest version from the cloud.
+
+### Replan after a change of hours
+
+When you change your hours, the sessions are laid out again at once. Due dates stay, because the app cannot know which of them are real deadlines. If some no longer fit, one notice says how many and by how much. Press **Replan** there, or **Replan due dates** in **Planner → Rules** at any time. The window works out the ways out before you choose:
+
+| Way out | What it does |
+|---|---|
+| **Keep my hours, move the due dates** | Each date that is missed moves to about a week after its work ends. No session moves. Under **Show the dates**, untick real deadlines, such as a booked exam |
+| **Keep the dates, more time on** your long days | The least that is enough, on the weekdays that already have the most time. Counts for all plans |
+| **Keep the dates, a little more every day** | The least that is enough, until the last date that is missed. For this plan only |
+
+A way that would not be enough is not offered. If you have more time than before, tick **Also bring dates closer that have more than a week to spare**. Each way can be undone.
 
 ### Prayer times
 

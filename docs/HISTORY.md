@@ -101,6 +101,15 @@ Asked for: a change of settings should count at once in all plans, present and f
 
 The data format is now version 8, so every device has to reload the app before editing.
 
+## 15. Replan (28 December)
+
+After the change of hours, the larger plan showed ten warnings, one for each subject that would now end after its due date. The user asked how to deal with them, and proposed a way to replan for new settings.
+
+- The sessions had already been laid out for the new hours. What had not followed were the due dates.
+- Now one notice stands for all of them, and **Replan** shows up to three ways out with their results: other dates, more time on the long days, or a little more every day.
+- Moving the dates never moves a session. This was checked with 600 random plans.
+- A change of hours now also says when another plan misses dates because of it.
+
 ## Where it stands
 
 As of 28 December 2026:

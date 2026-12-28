@@ -37,6 +37,8 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | One subject after another by default; sharing time is a choice | `rules.mode` | `balanced mode shares time` |
 | Big goals split into steps | Stories | `stories: steps inherit dates and priority` |
 | Changing hours or tasks rearranges everything | `inputsChanged()` | `changing a prayer time or its length moves the plan` |
+| After a change of settings, replan on request, with the result of each way shown first | `openReplan`, `newDates`, `moreTime` | `replan: due dates move only as far as needed`, `replan: finds the least extra time`; browser |
+| One notice for one cause, not one per due date | `lateBanner` | Browser |
 | Moving a session moves what comes after it that day | `wish`, `waitFor` | `moving the first session later moves the work after it too` |
 | A change that is taken back leaves no trace | [CLAUDE.md](../CLAUDE.md), "Scheduling" | `moving a session and putting it back gives exactly`, `random changes taken back step by step` |
 | Nothing stays cut in two without reason | `join` | `work cut off a session the user moved comes back` |

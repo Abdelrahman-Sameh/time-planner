@@ -446,6 +446,10 @@ dialog p.muted { margin-bottom: 10px; }
 .plan-row > input { align-self: flex-start; margin-top: 2px; }
 .plan-row > .plan-about, .plan-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-row div > .btn { margin-top: 8px; }
+.way { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
+.way > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.way details { margin-top: 6px; }
+.way-date { margin: 8px 0; }
 #importPlanForm .first { order: -1; }
 #planForm { padding-top: 14px; border-top: 1px solid var(--line); }
 #importRows { max-height: 46vh; overflow: auto; }

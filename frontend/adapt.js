@@ -164,31 +164,106 @@ window.PlannerAdapt = (function () {
     return out;
   }
 
-  // --- Late work ---
-  /**
-   * Tries to make a late task or story finish in time. how: "first" puts it before everything else, "time" adds up to
-   * 2 hours a day until it is due. Returns { boost, first } that works, or null.
-   */
-  function rescue(state, target, how, opts) {
-    var S = window.PlannerStore;
-    var tries = how === "first" ? [0] : [30, 60, 90, 120];
-    for (var i = 0; i < tries.length; i++) {
-      var copy = S.clone(state);
-      apply(copy, target, { first: how === "first", mins: tries[i] });
-      copy.schedule = E.generateSchedule(rules(copy), S.planQueue(copy), copy.schedule, opts).days;
-      var finish = target.story ? S.storyProgress(copy, target.id).finish
-        : (E.lateItems(copy.schedule, copy.queue).find(function (l) { return l.id === target.id; }) || {}).finish;
-      if (!finish || finish <= target.due) return { first: how === "first", mins: tries[i] };
+  // --- Replan: when due dates no longer fit ---
+  var SPARE = 7; // days between the expected end of some work and its new due date
+  var MORE = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]; // extra minutes to try
+  /** Everything with a due date and open work, the earliest first: [{ id, story, title, due, finish }]. */
+  function dated(state) {
+    var end = {}, of = {};
+    state.queue.forEach(function (q) { of["$" + q.id] = q; });
+    state.schedule.forEach(function (d) {
+      d.slots.forEach(function (s) {
+        var q = !s.done && of["$" + s.itemId];
+        if (q) end["task$" + q.id] = end["story$" + q.storyId] = d.date;
+      });
+    });
+    function pick(list, story) {
+      return list.filter(function (x) { return x.due && end[(story ? "story$" : "task$") + x.id]; })
+        .map(function (x) { return { id: x.id, story: story, title: x.title, due: x.due, finish: end[(story ? "story$" : "task$") + x.id] }; });
     }
-    return null;
+    return pick(state.stories, true).concat(pick(state.queue, false)).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
   }
-  function apply(state, target, fix) {
-    if (fix.first) (target.story ? state.stories : state.queue).find(function (x) { return x.id === target.id; }).priority = "high";
-    else {
+  function late(state) { return dated(state).filter(function (x) { return x.finish > x.due; }); }
+  function laid(state, opts) {
+    var S = window.PlannerStore, copy = S.clone(state);
+    copy.schedule = E.generateSchedule(rules(copy), S.planQueue(copy), copy.schedule, opts).days;
+    return copy;
+  }
+  /** What a way out leads to. */
+  function result(way, state) {
+    way.late = late(state).length;
+    way.finish = "";
+    state.schedule.forEach(function (d) { if (work(d).some(function (s) { return !s.done; })) way.finish = d.date; });
+    return way;
+  }
+
+  /**
+   * Way out 1: other due dates, the hours stay. A date moves only if its work ends later, or if an earlier one would pass
+   * it: the order of the dates is the order of the work. how.keep: { id: true } for real deadlines, how.closer: also bring
+   * dates closer that have more than SPARE days to spare. Returns { kind, list: [{ id, story, title, due, to, finish }], late, finish }.
+   */
+  function newDates(state, opts, how) {
+    var copy = laid(state, opts), keep = how.keep || {}, was = {};
+    function key(x) { return (x.story ? "story$" : "task$") + x.id; }
+    dated(copy).forEach(function (x) { was[key(x)] = x.due; });
+    for (var round = 0; round < 6; round++) { // a deadline that stays can change the order, and with it when work ends
+      var items = dated(copy).filter(function (x) { return !keep[x.id]; }), ends = {}, to = {}, last = "";
+      if (round ? !items.some(function (x) { return x.finish > x.due; }) : !items.length) break;
+      items.forEach(function (x) { if (!(ends[x.due] > x.finish)) ends[x.due] = x.finish; });
+      Object.keys(ends).sort().forEach(function (due) {
+        var good = E.addDays(ends[due], SPARE);
+        to[due] = ends[due] > due || (how.closer && !round && good < due) ? good : due;
+        if (last && to[due] <= last) to[due] = E.addDays(last, 1);
+        last = to[due];
+      });
+      applyWay(copy, { kind: "dates", list: items.map(function (x) { return Object.assign(x, { to: to[x.due] }); }) });
+      copy = laid(copy, opts);
+    }
+    return result({ kind: "dates", list: dated(copy).filter(function (x) { return x.due !== was[key(x)]; }).map(function (x) { return Object.assign(x, { to: x.due, due: was[key(x)] }); }) }, copy);
+  }
+
+  /**
+   * Way out 2: more time, the due dates stay. kind "long": on the weekdays that already have more than the others, for good.
+   * "each": on every day until the last date that is missed. Returns the least that is enough, or null.
+   */
+  function moreTime(state, opts, kind) {
+    var now = laid(state, opts), missed = late(now), on = state.rules.week.filter(function (d) { return d.on; }), found = null;
+    var mean = on.reduce(function (a, d) { return a + d.budget; }, 0) / (on.length || 1), lo = 0, hi = MORE.length - 1;
+    var days = [0, 1, 2, 3, 4, 5, 6].filter(function (i) { return state.rules.week[i].on && state.rules.week[i].budget > mean; });
+    if (!missed.length || (kind === "long" && !days.length)) return null;
+    function attempt(mins) {
+      var copy = window.PlannerStore.clone(state), way = kind === "long" ? { kind: kind, days: days, mins: mins } : { kind: kind, until: missed[missed.length - 1].due, mins: mins };
+      applyWay(copy, way);
+      return result(way, laid(copy, opts));
+    }
+    found = attempt(MORE[hi]);
+    if (found.late) return null;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1, way = attempt(MORE[mid]);
+      if (way.late) lo = mid + 1; else { hi = mid; found = way; }
+    }
+    return found;
+  }
+
+  /** Way out 3, for one task or story: before everything else. Null if it would still be late. */
+  function goFirst(state, item, opts) {
+    var copy = window.PlannerStore.clone(state), way = { kind: "first", id: item.id, story: item.story };
+    applyWay(copy, way);
+    copy = laid(copy, opts);
+    return late(copy).some(function (x) { return x.id === item.id && x.story === item.story; }) ? null : result(way, copy);
+  }
+
+  /** Writes a way out into a plan. It has to be laid out again afterwards. */
+  function applyWay(state, way) {
+    function entry(x) { return (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }); }
+    if (way.kind === "dates") way.list.forEach(function (x) { entry(x).due = x.to; });
+    if (way.kind === "first") entry(way).priority = "high";
+    if (way.kind === "long") way.days.forEach(function (i) { state.rules.week[i].budget = Math.min(1440, state.rules.week[i].budget + way.mins); });
+    if (way.kind === "each") {
       var b = state.rules.boost;
-      state.rules.boost = { until: b.until > target.due ? b.until : target.due, mins: Math.max(b.mins, fix.mins) };
+      state.rules.boost = { until: b.until > way.until ? b.until : way.until, mins: Math.min(240, b.mins + way.mins) };
     }
   }
 
-  return { pace: pace, load: load, rules: rules, openDay: openDay, closeDays: closeDays, suggest: suggest, rescue: rescue, applyRescue: apply };
+  return { pace: pace, load: load, rules: rules, openDay: openDay, closeDays: closeDays, suggest: suggest, late: late, newDates: newDates, moreTime: moreTime, goFirst: goFirst, applyWay: applyWay };
 })();

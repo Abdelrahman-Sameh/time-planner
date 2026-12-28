@@ -95,7 +95,8 @@ Settings, routines, events and finished sessions belong to the person, not to a 
 - What a move does is said by comparing the plan before and after (`whereItWent()` in `app.js`), so the message is never a guess.
 - Always schedule with `A.rules(state)`, not `state.rules`: it adds the learned `pace` per category and `load` per weekday. They are computed each time and never stored. Convert between minutes and credit with `speedFor(track)`.
 - `newDay()` closes past days (`A.closeDays`) and replans. It does nothing while typing, with a dialog open, with `rules.auto` or `rules.learn` off, or until a synced plan has been compared with the server (`cloud.fresh`).
-- What the user set is changed only by an accepted suggestion or rescue, inside `undoable()`. New automatic behaviour has to follow that line.
+- Due dates never move by themselves: some are real deadlines. When they no longer fit, `A.late()` lists them, and the ways out in `adapt.js` (`newDates`, `moreTime`, `goFirst`) are laid out on a copy first, so the window can say what each leads to. New dates keep the order of the old ones, because that is the order of the work.
+- What the user set is changed only by an accepted suggestion or way out, inside `undoable()`. New automatic behaviour has to follow that line.
 - Timed routines come out of `blocksFor` with `routine: id`, after prayers. Up to 3 hours long, they move behind a prayer; longer ones (sleep, a job) may run over it.
 - `dirty` with `rules.auto` on means "lay out again when opened" (`settle()`): used after migrations and imports.
 - `task.from` means "not before" and is how postponing works.

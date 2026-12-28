@@ -240,6 +240,7 @@
     </div>
     <div class="row">
       <button class="btn btn-primary" data-action="replan">Update schedule</button>
+      <button class="btn" data-action="openReplan">Replan due dates</button>
       <button class="btn btn-danger" data-action="newPlan">Clear tasks and schedule</button>
     </div>
     <p class="muted">Updating keeps finished and pinned sessions and lays out the rest from now on.</p>
@@ -355,6 +356,16 @@
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="replanDialog">
+  <h2 tabindex="-1" autofocus>Replan</h2>
+  <p id="replanNote" class="muted"></p>
+  <div id="replanWays"></div>
+  <div class="row dialog-actions">
+    <button class="btn" data-action="replanHours">Change my hours</button>
+    <button class="btn" data-action="replanClose">Close</button>
+  </div>
 </dialog>
 
 <dialog id="slotDialog">

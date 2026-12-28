@@ -42,6 +42,8 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Draw only what is visible | With 600 sessions, a tick took 460 ms, because hidden forms for every task were rebuilt. It now takes 30 ms. |
 | Routines are not tasks | A task is finished once; a routine comes back and has a history. Keeping them apart leaves the scheduler simple: a routine is only busy time or a checklist item. |
 | Adapt alone, or only suggest? | The app changes what it planned itself (when, how long, how much). What the person typed changes only after they accept a suggestion, with Undo. |
+| Due dates move only on request | The app cannot tell a target from a booked exam. It lists what would move, and a real deadline can be unticked. |
+| Ways out are worked out before the choice | "Add time" is easy to say, but only the result shows whether ten minutes or two hours are meant. It takes about a second on a plan with 600 sessions. |
 | Simple counts instead of AI | Free, private, offline, and every adjustment can be explained in one sentence. Medians and limits keep one odd day from changing much. |
 | Learned values are computed, not stored | They always match the history, need no merging, and disappear when learning is switched off. |
 | Documents are compared with the code by a test | They are the memory between chats, so a wrong page does more harm than a missing one. Lists of functions and fields are the part that goes stale first, and the part a test can check. |

@@ -804,15 +804,111 @@ test("adapt: something added again and again becomes a routine", () => {
   assert.equal(A.suggest(s, MON).filter((x) => x.key.startsWith("again")).length, 0);
 });
 
-test("adapt: late work can be rescued with extra time or by going first, and only if that really helps", () => {
-  const s = stateWith({ queue: [S.newTask({ id: "a", title: "a", min1x: 300, priority: "high" }), S.newTask({ id: "b", title: "b", min1x: 120, due: "2027-01-06" })] });
-  s.rules = rules({ week: everyDay("09:00", "17:00", 120) });
-  const target = { id: "b", due: "2027-01-06" }, opts = { today: MON, nowMin: 0 };
-  const fix = A.rescue(s, target, "time", opts);
-  assert.deepEqual(fix, { first: false, mins: 30 });
-  A.applyRescue(s, target, fix);
-  assert.deepEqual(s.rules.boost, { until: "2027-01-06", mins: 30 });
-  assert.equal(A.rescue({ ...s, queue: [{ ...s.queue[0], min1x: 5000 }, s.queue[1]] }, target, "time", opts), null);
+/** Three subjects of 10 hours each with 2 hours a day, 4 on Friday and Saturday, and due dates that `spare` days fit. */
+const subjects = (over = {}) => {
+  const s = stateWith({ stories: ["A", "B", "C"].map((x) => ({ id: x, title: x, track: "T", color: 0, note: "", from: "", due: "", priority: "normal" })),
+    queue: ["A", "B", "C"].flatMap((x) => [0, 1, 2, 3, 4].map((i) => task(x + i, 120, { storyId: x }))) });
+  s.rules = rules({ week: everyDay("09:00", "17:00", 120).map((d, i) => (i > 4 ? { ...d, budget: 240 } : d)), learn: false });
+  Object.assign(s, over);
+  return s;
+};
+const T0 = { today: MON, nowMin: 0 };
+const layDown = (s) => { s.schedule = E.generateSchedule(A.rules(s), S.planQueue(s), s.schedule, T0).days; return s; };
+const places = (s) => slots(s.schedule).map((x) => [x.date, x.at, x.dur, x.itemId].join()).join("|");
+const setDue = (s, dues) => { s.stories.forEach((x, i) => { x.due = dues[i]; }); return layDown(s); };
+
+test("replan: late work is listed with its dates, stories and single tasks alike", () => {
+  const s = setDue(subjects(), ["2027-01-20", "2027-01-08", "2027-01-30"]);
+  s.queue.push(task("solo", 60, { due: MON }));
+  layDown(s);
+  assert.deepEqual(A.late(s).map((x) => [x.title, x.story]), []);
+  s.queue.unshift(task("big", 1200, { priority: "high" }));
+  layDown(s);
+  assert.deepEqual(A.late(s).map((x) => [x.title, x.story, x.due, x.finish > x.due]), [["solo", false, MON, true], ["B", true, "2027-01-08", true]]);
+});
+
+test("replan: due dates move only as far as needed, in the same order, and no session moves", () => {
+  const s = setDue(subjects(), ["2027-01-08", "2027-01-10", "2027-01-12"]), before = places(s);
+  assert.equal(A.late(s).length, 2);
+  const way = A.newDates(s, T0, {});
+  assert.deepEqual(way.list.map((x) => x.title), ["B", "C"], "what fits stays");
+  for (const x of way.list) assert.ok(x.to >= E.addDays(x.finish, 1) && x.to <= E.addDays(x.finish, 8), x.title + " " + x.finish + " " + x.to);
+  A.applyWay(s, way);
+  layDown(s);
+  assert.deepEqual([A.late(s).length, places(s)], [0, before]);
+});
+
+test("replan: a date that fits moves too when the one before it would pass it, or the order would change", () => {
+  const s = setDue(subjects(), ["2027-01-05", "2027-01-11", "2027-01-30"]), before = places(s), was = s.stories.map((x) => x.due);
+  A.applyWay(s, A.newDates(s, T0, {}));
+  assert.ok(s.stories[0].due > was[0] && s.stories[1].due > s.stories[0].due && s.stories[2].due > s.stories[1].due, s.stories.map((x) => x.due).join());
+  layDown(s);
+  assert.deepEqual([A.late(s).length, places(s)], [0, before]);
+});
+
+test("replan: with random dates, priorities and orders, moving the dates never moves a session and always ends the lateness", () => {
+  for (let seed = +process.env.SEED || 1, end = seed + (+process.env.RUNS || 60); seed < end; seed++) {
+    let z = seed * 7919; const rnd = (n) => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >> 8) % n; };
+    const date = () => (rnd(4) ? E.addDays(MON, rnd(30)) : ""), prio = () => ["normal", "normal", "high", "low"][rnd(4)];
+    const s = subjects(); s.rules.mode = rnd(2) ? "sequential" : "balanced";
+    s.stories.forEach((x) => Object.assign(x, { due: date(), priority: prio() }));
+    s.queue.forEach((q) => { q.track = "T" + rnd(2); if (!rnd(4)) q.due = date(); if (!rnd(6)) q.priority = prio(); if (!rnd(6)) q.from = E.addDays(MON, rnd(12)); });
+    for (let i = 0; i < 3; i++) s.queue.splice(rnd(s.queue.length), 0, task("solo" + i, 30 + 30 * rnd(6), { due: date(), priority: prio() }));
+    layDown(s); layDown(s);
+    const before = places(s), way = A.newDates(s, T0, { closer: !rnd(3) });
+    A.applyWay(s, way);
+    layDown(s);
+    assert.deepEqual([A.late(s).length, way.late, places(s) === before], [0, 0, true], "seed " + seed);
+  }
+});
+
+test("replan: a real deadline stays, and work for it goes first instead", () => {
+  const s = setDue(subjects(), ["2027-01-05", "2027-01-10", "2027-01-12"]);
+  const way = A.newDates(s, T0, { keep: { C: true } });
+  assert.equal(way.list.some((x) => x.id === "C"), false);
+  A.applyWay(s, way);
+  layDown(s);
+  assert.equal(s.stories[2].due, "2027-01-12");
+  assert.deepEqual([A.late(s).length, way.late], [0, 0]);
+  const hopeless = A.newDates(setDue(subjects(), [MON, "2027-01-10", "2027-01-12"]), T0, { keep: { A: true } });
+  assert.equal(hopeless.late, 1, "a deadline that cannot be met is counted, not hidden");
+});
+
+test("replan: dates with too much room come closer only when asked", () => {
+  const s = setDue(subjects(), ["2027-03-01", "2027-04-01", "2027-05-01"]), before = places(s);
+  assert.deepEqual(A.newDates(s, T0, {}).list, []);
+  const way = A.newDates(s, T0, { closer: true });
+  assert.deepEqual(way.list.map((x) => x.to), way.list.map((x) => E.addDays(x.finish, 7)));
+  A.applyWay(s, way);
+  layDown(s);
+  assert.deepEqual([way.list.length, A.late(s).length, places(s)], [3, 0, before]);
+});
+
+test("replan: finds the least extra time, on the long days or on every day, and only if that is enough", () => {
+  for (const kind of ["long", "each"]) {
+    const s = setDue(subjects(), ["2027-01-08", "2027-01-09", "2027-01-14"]), way = A.moreTime(s, T0, kind);
+    assert.ok(way && way.mins >= 10 && way.mins <= 120, kind);
+    if (kind === "long") assert.deepEqual(way.days, [5, 6]); else assert.equal(way.until, "2027-01-14");
+    const less = S.clone(s);
+    A.applyWay(s, way);
+    assert.equal(A.late(layDown(s)).length, 0, kind);
+    A.applyWay(less, { ...way, mins: way.mins - 10 });
+    assert.ok(A.late(layDown(less)).length > 0, kind + ": ten minutes less are not enough");
+  }
+  const hard = setDue(subjects(), [MON, MON, MON]);
+  assert.deepEqual([A.moreTime(hard, T0, "long"), A.moreTime(hard, T0, "each")], [null, null]);
+  const even = setDue(subjects(), ["2027-01-05", "2027-01-10", "2027-01-12"]);
+  even.rules.week.forEach((d) => { d.budget = 120; });
+  assert.equal(A.moreTime(layDown(even), T0, "long"), null, "no day is longer than the others");
+});
+
+test("replan: going first is offered only if it really helps", () => {
+  const s = layDown(stateWith({ rules: rules({ week: everyDay("09:00", "17:00", 120) }), queue: [task("a", 300, { priority: "high" }), task("b", 120, { due: "2027-01-05" })] }));
+  const way = A.goFirst(s, A.late(s)[0], T0);
+  A.applyWay(s, way);
+  assert.deepEqual([s.queue[1].priority, A.late(layDown(s)).length], ["high", 0]);
+  const t = layDown(stateWith({ rules: rules({ week: everyDay("09:00", "17:00", 120) }), queue: [task("b", 600, { due: "2027-01-05" })] }));
+  assert.equal(A.goFirst(t, A.late(t)[0], T0), null);
 });
 
 test("ics includes routines that have a time", () => {

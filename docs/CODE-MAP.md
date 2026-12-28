@@ -17,6 +17,7 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 | What can be typed to add a task | `parseQuickAdd` in `store.js`; for routines `parse` in `routines.js` |
 | Templates for the week, busy times, routines | `TEMPLATES`, `BLOCK_PRESETS`, `ROUTINE_PRESETS` in `store.js` |
 | What the app learns or suggests | `adapt.js` |
+| What to do about missed due dates | `newDates`, `moreTime` and `goFirst` in `adapt.js`; the window is `renderReplan` in `app.js` |
 | What happens on a new day | `newDay` in `app.js`, `closeDays` in `adapt.js` |
 | A kind of material to import | `KINDS` in `importer.js`, and a symbol `k-NAME` in `index.html` |
 | The Today screen | `renderToday`, `skyStrip`, `nowLine`, `renderWeekStrip` in `app.js` |
@@ -172,7 +173,11 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `load(state)` | Realistic share per weekday, 0.4 to 1. Two weak days in a row (under 60%) take 20% away, two good ones (90%) bring it back |
 | `openDay(state, today)`, `closeDays(state, today, nowMin)` | Remember what was planned; close past days and free their open work |
 | `suggest(state, today)` | `[{ key, text, label, apply }]` |
-| `rescue(state, target, how, opts)`, `applyRescue(state, target, fix)` | Make late work finish in time |
+| `late(state)` | Tasks and stories that end after their due date |
+| `newDates(state, opts, how)` | Way out: dates that fit, in the same order. `how`: `{ keep, closer }` |
+| `moreTime(state, opts, kind)` | Way out: the least extra time that is enough, on the long days (`long`) or every day (`each`) |
+| `goFirst(state, item, opts)` | Way out: one task or story before everything else, if that helps |
+| `applyWay(state, way)` | Writes the chosen one into the plan |
 
 ### library.js
 
@@ -236,7 +241,8 @@ Everything on the page. Exposes nothing. In this order:
 | Shared pieces | `colorOf`, `slotRow`, `setDone`, `finishSlot`, `postponeSlot`, `moreTime`, `moveTo`, `whereItWent` |
 | Session dialog | `openSlot`, `newSlot`, `slotHint` |
 | Last-minute changes | `interrupt`, `extraTime`, `takeDayOff` |
-| Notices and a new day | `renderBanners`, `newDay`, `rescueNow` |
+| Notices and a new day | `renderBanners`, `newDay` |
+| Due dates that no longer fit | `lateBanner`, `openReplan`, `renderReplan`, `takeWay` |
 | Today | `renderToday`, `renderWeekStrip`, `skyStrip`, `nowLine` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
