@@ -191,6 +191,7 @@
     </div>
     </div>
     <div class="part" id="part-times" hidden>
+    <p class="muted shared-note" hidden></p>
     <div class="card">
       <h2>Your next two weeks</h2>
       <p class="muted">The hours the plan really uses. Tap a day to change only that day.</p>
@@ -229,7 +230,12 @@
       <div id="adaptInfo"></div>
     </div>
     <div class="card">
+      <h2>This plan</h2>
+      <div id="thisPlan" class="grid"></div>
+    </div>
+    <div class="card">
       <h2>Planning rules</h2>
+      <p class="muted shared-note" hidden></p>
       <div id="planFields" class="grid"></div>
     </div>
     <div class="row">
@@ -406,13 +412,13 @@
 </dialog>
 
 <dialog id="plansDialog">
-  <h2>Your plans</h2>
-  <p class="muted">Each plan keeps its own tasks, hours, schedule and progress. Plans don't look at each other, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
+  <h2 tabindex="-1" autofocus>Your plans</h2>
+  <p class="muted">Settings, events and finished sessions are the same in all plans. Tasks, their order and sessions you moved belong to one plan. Plans don't avoid each other's sessions, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
   <div id="planTools"></div>
   <div id="planList"></div>
   <form id="planForm">
     <div class="row"><input type="text" id="planName" class="grow" aria-label="New plan name" placeholder="New plan name" required /><button class="btn btn-primary">Create</button></div>
-    <label class="check"><input type="checkbox" id="planCopy" checked /> Use the same hours and busy times as the open plan</label>
+    <label class="check"><input type="checkbox" id="planApart" /> Keep its settings, events and finished sessions separate</label>
   </form>
   <div class="row dialog-actions">
     <button class="btn" data-action="importJson">Import a plan</button>
@@ -423,7 +429,8 @@
 <dialog id="versionsDialog">
   <form method="dialog">
     <h2>Earlier versions</h2>
-    <p class="muted">Restoring swaps the open plan for that version. You can undo it, and sessions ticked later on another device stay ticked.</p>
+    <p class="muted">Restoring brings back the tasks of that version. Your events and finished sessions stay, and you can undo it.</p>
+    <label class="check"><input type="checkbox" id="versionSettings" /> Also bring back the settings of that time, in all plans</label>
     <div id="versionList"></div>
     <div class="row dialog-actions"><button class="btn">Close</button></div>
   </form>
@@ -433,6 +440,7 @@
   <form id="importPlanForm" method="dialog">
     <h2 id="importPlanHeading"></h2>
     <p id="importPlanNote" class="muted"></p>
+    <label class="field" id="importSettingsField" hidden><span>Settings, such as hours and prayers</span><select id="importSettings"><option value="">Keep mine</option><option value="all">Use the ones in the file, in all my plans</option><option value="apart">Use the ones in the file, only in this plan</option></select></label>
     <div class="row dialog-actions">
       <button class="btn btn-primary" id="importAddPlan" value="add">Add as a new plan</button>
       <button class="btn" id="importReplace" value="replace">Replace the open plan</button>
@@ -492,6 +500,7 @@
 <script src="frontend/routines.js"></script>
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>
+<script src="frontend/shared.js"></script>
 <script src="frontend/adapt.js"></script>
 <script src="frontend/library.js"></script>
 <script src="frontend/autosave.js"></script>

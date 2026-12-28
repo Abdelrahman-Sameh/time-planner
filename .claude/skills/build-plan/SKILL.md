@@ -29,7 +29,7 @@ The result is a JSON file the user loads with **Settings → Import a plan or ba
 
 ## 3. Generate it
 
-Write a Node script outside the repo. Set `global.window = {}`, require `frontend/prayer.js`, `days.js`, `routines.js`, `scheduler.js`, `store.js` and `importer.js`, in that order, then:
+Write a Node script outside the repo. Set `global.window = {}`, require `frontend/prayer.js`, `days.js`, `routines.js`, `scheduler.js`, `store.js`, `shared.js` and `importer.js`, in that order, then:
 
 1. Build the state and pass it through `PlannerStore.normalize(state, today)`.
 2. `PlannerEngine.generateSchedule(rules, PlannerStore.planQueue(state), doneDays, { today, nowMin })`; stop if `unscheduled` is not empty.
@@ -45,7 +45,9 @@ It must report 0 problems. For a series plan, also check that the story order is
 
 ## 5. Hand it over
 
-- One file per plan, with a distinct `rules.name`. For a new version of a plan, keep its `planId` and take hours and progress from the user's latest file, or their changes are lost.
+- One file per plan, with a distinct `rules.name`. The app keeps the user's settings, events and finished sessions when a file is added or updates a plan, so the hours in the file count only if they choose that.
+- For a new version of a plan, start from the user's latest file: keep its `planId`, the tasks they added, and the `id` and `title` of every step that stays. Progress is found by them. The same step in two plans gets the same `id` and `title`, so that finishing it counts in both.
+- A new course for an existing plan is a new story in a new version of that plan, not a second plan. Put it where it belongs in the order, and tell the user what it does to the finish dates of the others.
 - Do not write into the folder the app saves to; those files are the user's live data. Use `../my-notes/new-plans/`.
 - Finish dates move by a few days if the plan is imported later than it was made, because the app lays it out again from that moment. Say so.
 - Never commit plan files, CSVs or folder IDs: the repo is public and they hold private links. Keep them in `../my-notes/`, outside the repository (`docs/STRUCTURE.md`). The fields of a plan are in `docs/DATA-FORMAT.md`.

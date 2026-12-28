@@ -1,7 +1,7 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
@@ -86,6 +86,7 @@
   }
 
   var state = loadState();
+  var seen = F.look(state); // tasks, settings, events and finished sessions as they were at the last save, see shared.js
   var openDays = {}, openTasks = {}, openStories = {};
   var calStart = "", view = "week";
   var unscheduled = [];
@@ -99,9 +100,12 @@
   }
   /** Call after every local change to `state`. */
   function save() {
+    var news = F.note(seen, state, Date.now());
+    seen = F.look(state);
     state.rev += 1;
     state.updatedAt = Date.now();
     persist();
+    if (!state.apart && news.some(F.isShared) && lib.list().length > 1) shareSoon();
     if (cloud && cloud.ready) {
       setSyncUI("Syncing…", "badge-warn");
       clearTimeout(pushTimer);
@@ -109,6 +113,102 @@
     }
   }
   function changed() { save(); renderAll(); }
+
+  // --- What all plans have in common (see shared.js) ---
+  var shareTimer = null, toSend = {};
+  /** Waits for a short pause, so that typing an amount does not lay out every plan at every key. */
+  function shareSoon() { clearTimeout(shareTimer); shareTimer = setTimeout(function () { share(true); }, 400); }
+  function shareNow() { if (shareTimer) share(true); }
+  /** Until the plans from the server have arrived, the empty plan of a new device has nothing to say. */
+  function readyToShare(p) { return !(S.isBlank(p) && cloud && !cloud.fresh); }
+  function finishOf(p) {
+    var last = "";
+    p.schedule.forEach(function (d) { if (d.slots.some(function (s) { return s.itemId && !s.done; })) last = d.date; });
+    return last;
+  }
+  var unsettled = []; // settings that differed before they were shared; the user has to say which ones count
+  /** Brings all plans in line, lays out the ones that changed, and says what that did to them if the user caused it. */
+  function share(tell) {
+    clearTimeout(shareTimer);
+    shareTimer = null;
+    // Fields being edited belong to `state`, so meanwhile a copy stands in for it.
+    var held = typing(), open = held ? S.clone(state) : state, told = [];
+    var plans = allPlans().filter(readyToShare).map(function (p) { return p === state ? open : p; });
+    F.align(plans).forEach(function (x) {
+      var p = x.plan, was = finishOf(p), left = [];
+      if (p === open && held) return whenIdle(share);
+      if (x.moved && p.rules.auto) {
+        var out = E.generateSchedule(A.rules(p), S.planQueue(p), p.schedule, clock());
+        p.schedule = out.days;
+        p.dirty = false;
+        left = out.unscheduled;
+      } else if (x.moved) p.dirty = true;
+      if (p === open) { // news from another plan reached the open one
+        seen = F.look(state);
+        unscheduled = left;
+        persist();
+        if (x.moved) { renderAll(); send(p); }
+        return;
+      }
+      try { lib.write(p); } catch (e) { return toast("Could not save on this device: storage is full or blocked"); }
+      files.save(p);
+      if (!x.moved) return;
+      send(p);
+      if (x.keys.every(function (k) { return k.slice(0, 5) === "tick:"; })) return; // a routine says enough by itself
+      var now = finishOf(p);
+      told.push("“" + p.rules.name + "”" + (left.length ? ", which has no free time left for " + left.length + (left.length === 1 ? " task" : " tasks") : now && was && now !== was ? ", which now finishes " + prettyDate(now) + ", not " + prettyDate(was) : ""));
+    });
+    unsettled = F.differences(plans);
+    if (tell && told.length) addToToast(told.length > 1 ? "The same in all " + (told.length + 1) + " plans." : "The same in " + told[0] + ".");
+    if ($("plansDialog").open) renderPlans();
+    renderBanners();
+  }
+  /** A plan whose settings a new one takes over: any that shares them, as they all agree. Null if there are none yet. */
+  function common(except) {
+    return [state].concat(allPlans()).find(function (p) { return !p.apart && p.planId !== except && (!S.isBlank(p) || Object.keys(p.marks).length); }) || null;
+  }
+  /** The settings of `plan` count for all plans from now on. `was`: what it held before, so that what is missing now goes everywhere. */
+  function spread(plan, was) {
+    var others = allPlans().filter(function (p) { return p.planId !== plan.planId; });
+    plan.apart = false;
+    F.choose(plan, others.concat(plan, was || []), Date.now());
+    others.forEach(function (p) {
+      if (p === state) { seen = F.look(state); return persist(); }
+      lib.write(p); files.save(p); send(p);
+    });
+  }
+  /** The user has picked the plan whose settings count for all. */
+  function chooseSettings(id) {
+    var plan = allPlans().find(function (p) { return p.planId === id; });
+    if (!confirm("Use the settings of “" + plan.rules.name + "” in all plans? That covers " + unsettled.join(", ") + ". What the other plans have there now is replaced.")) return;
+    spread(plan);
+    if (plan !== state) { lib.write(plan); files.save(plan); send(plan); }
+    seen = F.look(state);
+    save();
+    toast("All plans now use the settings of “" + plan.rules.name + "”.");
+    share(true);
+    renderAll();
+  }
+  function keepApart() {
+    allPlans().forEach(function (p) {
+      p.apart = true;
+      if (p === state) return save();
+      p.rev += 1;
+      p.updatedAt = Date.now();
+      lib.write(p); files.save(p); send(p);
+    });
+    toast("Every plan keeps its own settings");
+    share();
+    renderAll();
+  }
+  /** Sends a plan that took over a shared fact. No new `rev`, or its old tasks could beat newer ones from another device; merging finds the fact by itself. */
+  function send(p) {
+    if (!cloud || !cloud.ready) return; // it goes out when the plans are compared after connecting
+    toSend[p.planId] = true;
+    setSyncUI("Syncing…", "badge-warn");
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(push, cloud.wait);
+  }
   /** For edits to rules or tasks: replans right away, or marks the schedule outdated if the user turned that off. */
   function inputsChanged(rerender) {
     if (state.rules.auto) replan(); else state.dirty = true;
@@ -160,6 +260,15 @@
   function dropUndo() {
     if (undoOffered) $("toast").classList.remove("show");
     undoOffered = false;
+  }
+  /** Adds a sentence to the message on the screen, so that its Undo stays. Only the newest one is shown. */
+  var added = "";
+  function addToToast(text) {
+    var t = $("toast"), now = t.classList.contains("show") && t.firstChild ? t.firstChild.textContent : "";
+    if (added && now.slice(-added.length) === added) now = now.slice(0, -added.length).trim();
+    added = text;
+    if (!now) return toast(text);
+    t.firstChild.textContent = now.replace(/([^.])$/, "$1.") + " " + text;
   }
   function toast(msg, undo) {
     var t = $("toast");
@@ -565,6 +674,7 @@
     var box = $("banners"), out = [];
     if (filesState.state === "paused") out.push(banner("warn", "Saving your plans to the folder “" + filesState.folder + "” is paused until you allow it again.", "Continue saving", resumeFiles));
     if (filesState.state === "error") out.push(banner("warn", "Your plans could not be saved to the folder “" + filesState.folder + "”: " + filesState.message, "Try again", resumeFiles));
+    if (unsettled.length && !state.apart) out.push(banner("", "Your plans have different settings: " + unsettled.join(", ") + ". Which ones should count for all of them?", "Choose", actions.plans));
     var missed = E.missedSlots(state.schedule, todayISO(), nowMin()).length;
     if (state.dirty) out.push(banner("", "Your tasks or availability changed. Update the schedule to match.", "Update schedule", doReplan));
     else if (missed) out.push(banner("warn", missed + (missed === 1 ? " session was" : " sessions were") + " missed. Move the work to your next free time?", "Reschedule", doReplan, missed === 1 ? "I did it" : "I did them", didMissed));
@@ -1054,9 +1164,14 @@
   function renderPlanner() {
     if (hidden("planner")) return;
     var r = state.rules;
-    fill("planFields", [
+    var several = lib.list().length > 1;
+    document.querySelectorAll(".shared-note").forEach(function (n) { n.hidden = !several; n.textContent = state.apart ? "These settings count for this plan only." : "These settings count for all your plans."; });
+    fill("thisPlan", [
       field("Plan name", bound(r, "name", "text", "Plan name", { required: true, after: renderTitle })),
       field("Start date", bound(r, "startDate", "date", "Start date")),
+      (several || state.apart) && el("label", { class: "check" }, el("input", { type: "checkbox", checked: !state.apart, onchange: function () { setApart(!state.apart); } }), "Same settings, events and finished sessions as my other plans")
+    ].filter(Boolean));
+    fill("planFields", [
       field("Break between sessions", bound(r, "breakMin", "text", "Break between sessions", { duration: true })),
       field("Shortest session", bound(r, "minChunk", "text", "Shortest session", { duration: true, after: function () { r.minChunk = Math.max(5, r.minChunk); } })),
       field("Longest session (0 = no limit)", bound(r, "maxChunk", "text", "Longest session", { duration: true })),
@@ -1083,6 +1198,16 @@
     renderTasks(done);
     renderAdapt();
     renderCategories();
+  }
+
+  function setApart(apart) {
+    undoable(apart ? "This plan now has its own settings" : "This plan now uses the settings of your other plans", function () {
+      var from = !apart && common(state.planId);
+      state.apart = apart;
+      if (from) { F.adopt(from, state); inputsEdited(); }
+      shareSoon();
+    });
+    renderPlanner();
   }
 
   // --- Hours: the usual week, special times of the year, and single days (see days.js) ---
@@ -1610,9 +1735,11 @@
 
   // --- Plans ---
   function showPlan(next) {
+    shareNow();
     flush();
     dropUndo(); // it belongs to the plan it was made in
     state = next;
+    seen = F.look(state);
     unscheduled = [];
     carried = [];
     if (cloud) cloud.fresh = false; // until the server has answered for this plan
@@ -1622,27 +1749,35 @@
     renderPlanner();
     $("generalNotes").value = state.notes;
     if (cloud && cloud.ready) cloud.follow();
+    share();
     newDay();
   }
   function openPlan(id) {
     try {
+      shareNow();
       var next = readPlan(id);
       if (!next) throw new Error("its data is missing");
       showPlan(next);
       return true;
     } catch (err) { toast("Could not open that plan: " + err.message); return false; }
   }
-  /** Adds a plan and opens it. */
-  function addPlan(next, message) {
+  /** Adds a plan and opens it. `own`: "" takes over the settings of the others, "all" gives them its own, "apart" keeps it separate. */
+  function addPlan(next, message, own) {
+    var from = common(), ticks = doneIn(next);
+    if (from && !own) { F.adopt(from, next); next.dirty = true; }
+    next.apart = own === "apart";
     next.planId = S.uid("p");
     next.rev = 1;
     next.updatedAt = Date.now();
     flush();
+    if (own === "all") spread(next);
     try { lib.write(next); } catch (e) { return toast("Could not save the plan: storage on this device is full"); }
     showPlan(next);
     announce([next.planId]);
-    toast(message);
+    ticks = doneIn(state) - ticks;
+    toast(message + (ticks > 0 ? ". " + ticks + (ticks === 1 ? " session" : " sessions") + " you finished in another plan count here too" : ""));
   }
+  function doneIn(p) { return p.schedule.reduce(function (n, d) { return n + d.slots.filter(function (s) { return s.done && s.itemId; }).length; }, 0); }
   function deletePlans(ids) {
     var raws = ids.map(function (id) { return id === state.planId ? S.clone(state) : lib.read(id); }), was = state.planId, wasOpen = ids.indexOf(was) !== -1;
     var name = ids.length > 1 ? ids.length + " plans" : "“" + lib.index().plans[ids[0]].name + "”";
@@ -1665,20 +1800,24 @@
   var picked = {}; // plans ticked in the dialog
   function renderPlans() {
     var facts = lib.list().map(function (p) {
-      var x = { id: p.id, name: p.name, open: p.id === state.planId, tasks: "", updatedAt: 0, done: 0, info: "This plan could not be read", about: "" };
+      var x = { id: p.id, name: p.name, open: p.id === state.planId, apart: false, tasks: "", updatedAt: 0, done: 0, info: "This plan could not be read", about: "" };
       try {
         var s = x.open ? state : readPlan(p.id), total = 0, finish = "";
         s.schedule.forEach(function (d) { d.slots.forEach(function (y) { if (y.itemId) { total++; if (y.done) x.done++; else finish = d.date; } }); });
         x.tasks = s.queue.map(function (q) { return q.title; }).join("\n");
         x.updatedAt = s.updatedAt;
+        x.apart = s.apart;
         x.about = s.stories.map(function (y) { return y.title; }).join(", ");
         x.info = (!total ? "Nothing scheduled yet" : x.done === total ? "Finished, " + total + " sessions" : x.done + " of " + total + " sessions done, finishes " + prettyDate(finish)) +
           (s.updatedAt ? ". Changed " + new Date(s.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
       } catch (e) {}
       return x;
     }).sort(function (a, b) { return b.open - a.open || b.updatedAt - a.updatedAt; });
+    var newest = Math.max.apply(null, facts.filter(function (x) { return !x.apart; }).map(function (x) { return x.updatedAt; }));
     var copies = L.copies(facts).filter(function (id) { return id !== state.planId; }), ids = Object.keys(picked).filter(function (id) { return picked[id] && facts.some(function (x) { return x.id === id; }); });
     fill("planTools", [
+      unsettled.length > 0 && el("div", { class: "note-box" }, el("span", {}, "Your plans have different settings: " + unsettled.join(", ") + ". Pick the plan whose settings count for all of them."),
+        el("button", { class: "btn btn-sm", onclick: keepApart }, "Keep them different")),
       copies.length > 0 && el("div", { class: "note-box" }, el("span", {}, copies.length + (copies.length === 1 ? " plan looks" : " plans look") + " like an older copy of another one."),
         el("button", { class: "btn btn-sm", onclick: function () { picked = {}; copies.forEach(function (id) { picked[id] = true; }); renderPlans(); } }, "Select older copies")),
       ids.length > 0 && el("div", { class: "row" }, el("button", { class: "btn btn-danger", onclick: function () { deletePlans(ids); } }, "Delete " + ids.length + (ids.length === 1 ? " selected plan" : " selected plans")),
@@ -1686,12 +1825,12 @@
     fill("planList", facts.map(function (p) {
       return el("div", { class: "plan-row" + (p.open ? " is-open" : "") },
         el("input", { type: "checkbox", checked: !!picked[p.id], "aria-label": "Select " + p.name, onchange: function () { picked[p.id] = !picked[p.id]; renderPlans(); } }),
-        el("div", {}, el("strong", {}, p.name), p.open && el("span", { class: "badge badge-ok" }, "Open"), p.about && el("div", { class: "muted plan-about" }, p.about), el("div", { class: "muted" }, p.info)),
+        el("div", {}, el("strong", {}, p.name), p.open && el("span", { class: "badge badge-ok" }, "Open"), p.apart && facts.length > 1 && el("span", { class: "badge badge-info" }, "Own settings"), p.about && el("div", { class: "muted plan-about" }, p.about), el("div", { class: "muted" }, p.info), unsettled.length > 0 && !p.apart && el("button", { class: "btn btn-sm" + (p.updatedAt === newest ? " btn-primary" : ""), "aria-label": "Use the settings of " + p.name + " for all plans", onclick: function () { chooseSettings(p.id); } }, "Use its settings for all")),
         !p.open && el("button", { class: "btn btn-sm", "aria-label": "Open " + p.name, onclick: function () { if (openPlan(p.id)) $("plansDialog").close(); } }, "Open"),
         el("button", { class: "btn btn-sm", "aria-label": "Duplicate " + p.name, onclick: function () {
           var copy = p.open ? S.clone(state) : readPlan(p.id);
           copy.rules.name += " (copy)";
-          addPlan(copy, "Plan duplicated");
+          addPlan(copy, "Plan duplicated", copy.apart ? "apart" : "");
           renderPlans();
         } }, "Duplicate"),
         el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + p.name, onclick: function () { deletePlans([p.id]); } }, "Delete"));
@@ -1700,11 +1839,11 @@
   $("planForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var next = S.emptyState(todayISO());
-    if ($("planCopy").checked) next.rules = Object.assign(S.clone(state.rules), { startDate: todayISO(), categories: [], auto: true, mode: "sequential", hushed: {}, boost: { until: "", mins: 0 } });
-    next.rules.routines.forEach(function (r) { r.log = {}; });
     next.rules.name = $("planName").value.trim() || "New plan";
-    addPlan(next, "Created “" + next.rules.name + "”");
+    if ($("planApart").checked && common()) F.adopt(common(), next); // the same to begin with
+    addPlan(next, "Created “" + next.rules.name + "”", $("planApart").checked ? "apart" : "");
     $("planName").value = "";
+    $("planApart").checked = false;
     $("plansDialog").close();
   });
 
@@ -1715,7 +1854,11 @@
     return document.hasFocus() && !!focus && focus.matches("input, textarea") && $("tab-planner").contains(focus);
   }
   var waiting = null; // an update from another device or tab that arrived meanwhile
-  function whenIdle(fn) { if (typing()) waiting = fn; else fn(); }
+  function whenIdle(fn) {
+    var before = waiting;
+    if (!typing()) return fn();
+    waiting = before && before !== fn ? function () { before(); fn(); } : fn;
+  }
   $("tab-planner").addEventListener("focusout", function () {
     setTimeout(function () {
       if (!waiting || typing()) return;
@@ -1821,7 +1964,10 @@
     addPeriod: function () { addPeriod("event"); },
     newPlan: function () {
       undoable("Started a new plan", function () {
-        state.queue = []; state.stories = []; state.schedule = []; state.rules.categories = []; state.history = {}; state.dirty = false; unscheduled = [];
+        state.queue = []; state.stories = []; state.rules.categories = [];
+        state.schedule.forEach(function (d) { d.slots = d.slots.filter(function (s) { return !s.itemId; }); }); // appointments are not part of a plan
+        dropEmptyDays();
+        state.history = {}; state.dirty = false; unscheduled = [];
         state.rules.startDate = todayISO();
       });
     },
@@ -1904,10 +2050,12 @@
       $("importPlanHeading").textContent = "Import “" + importing.rules.name + "”";
       // A file of a plan that is already here should update it, not pile up as another copy.
       var all = allPlans(), same = all.find(function (p) { return p.planId === importing.planId; }) || all.filter(function (p) { return p.rules.name === importing.rules.name; }).sort(function (a, b) { return b.updatedAt - a.updatedAt; })[0];
-      var target = same || state, doneIn = function (p) { return p.schedule.reduce(function (n, d) { return n + d.slots.filter(function (s) { return s.done; }).length; }, 0); };
+      var target = same || state;
       importInto = target.planId;
-      $("importPlanNote").textContent = importing.queue.length + " tasks, " + doneIn(importing) + " finished sessions. " + (same ? "You already have this plan as “" + target.rules.name + "”. Updating" : "Adding it keeps your other plans as they are. Replacing") +
-        " swaps everything in “" + target.rules.name + "”, including its " + doneIn(target) + " finished sessions.";
+      $("importPlanNote").textContent = importing.queue.length + " tasks, " + doneIn(importing) + " finished sessions. " + (same ? "You already have this plan as “" + target.rules.name + "”. Updating it takes over the tasks and their order from the file." : "Adding it keeps the tasks of your other plans as they are. Replacing swaps the tasks in “" + target.rules.name + "”.") +
+        (common() ? " Your events and finished sessions stay." : "");
+      $("importSettings").value = "";
+      $("importSettingsField").hidden = !common();
       $("importReplace").textContent = same ? "Update the plan I have" : "Replace the open plan";
       $("importReplace").className = same ? "btn btn-primary first" : "btn";
       $("importAddPlan").className = same ? "btn" : "btn btn-primary";
@@ -1920,15 +2068,27 @@
     var action = e.submitter ? e.submitter.value : "add", next = importing;
     if (action === "add" && lib.list().some(function (p) { return p.name === next.rules.name; })) next.rules.name += " (copy)";
     if (action === "replace" && importInto !== state.planId && !openPlan(importInto)) return;
-    if (action === "add") addPlan(next, "Added “" + next.rules.name + "”. Your other plans are unchanged");
-    if (action === "replace") swapPlan(next, "Plan replaced");
+    if (action === "add") addPlan(next, "Added “" + next.rules.name + "”", $("importSettings").value);
+    if (action === "replace") swapPlan(next, "Plan updated", $("importSettings").value);
   });
-  /** Puts other contents into the open plan, which stays the same plan for sync and files. */
-  function swapPlan(next, message) {
+  /** Puts other contents into the open plan, which stays the same plan for sync and files. Events and what was finished stay. `own` as in addPlan. */
+  function swapPlan(next, message, own) {
     undoable(message, function () {
-      next.planId = state.planId; next.rev = state.rev;
+      var was = state, keep = !S.isBlank(was) || Object.keys(was.marks).length > 0;
+      if (keep) {
+        var theirs = own && S.clone(next);
+        F.adopt(was, next);
+        Object.keys(F.facts(was)).forEach(function (k) { if (/^(event|done):/.test(k) && !was.marks[k]) was.marks[k] = 1; }); // from before there were marks
+        F.give(was, next, true); // before the id changes: a different plan can use the same ids for other tasks
+        if (own) F.adopt(theirs, next);
+        next.dirty = true;
+      }
+      next.planId = was.planId; next.rev = was.rev; next.apart = own ? own === "apart" : was.apart;
       state = next; unscheduled = [];
+      if (own === "all") { spread(state, was); shareSoon(); }
+      seen = F.look(state, was); // ticks that the new contents lack were not taken back by the user, but the tasks were swapped
       settle();
+      return message + (!keep ? "" : own === "all" ? ". Its settings count for all your plans" : (own ? ". Your " : ". Your settings, ") + "events and finished sessions are kept");
     });
   }
 
@@ -1967,7 +2127,10 @@
     clearTimeout(pushTimer);
     pushTimer = null;
     if (!cloud) return Promise.resolve();
-    return cloud.set(state.planId, S.clone(state)).then(function () { if (!pushTimer) synced(); }).catch(syncError("Push failed"));
+    var others = Object.keys(toSend).filter(function (id) { return id !== state.planId; }).map(readPlan).filter(Boolean);
+    toSend = {};
+    return Promise.all([state].concat(others).map(function (p) { return cloud.set(p.planId, S.clone(p)); }))
+      .then(function () { if (!pushTimer) synced(); }).catch(syncError("Push failed"));
   }
   /** Merges a plan from the cloud into this device's copy, whether it is open or not. quiet: the caller sends the result. */
   function receive(data, quiet) {
@@ -1981,14 +2144,19 @@
     if (result.changed && open && typing()) return whenIdle(function () { receive(data); });
     if (result.changed && open) {
       state = result.state;
+      seen = F.look(state);
       unscheduled = [];
       if (settle()) save(); else persist();
       renderAll();
     } else if (result.changed) { lib.write(result.state); files.save(result.state); }
+    if (result.changed) arrived();
     if (quiet) return;
     if (!result.push) { if (open) synced(); } else if (open) push();
     else cloud.set(remote.planId, result.state).catch(syncError("Push failed"));
   }
+  /** News can reach one plan before the others: bring them in line once the rest has arrived too. */
+  var arrivedTimer = null;
+  function arrived() { clearTimeout(arrivedTimer); arrivedTimer = setTimeout(function () { share(); }, 1000); }
   function pull(id) {
     return cloud.get(id || state.planId).then(function (data) { if (data) receive(data); return !!data; });
   }
@@ -2241,6 +2409,7 @@
   function showVersions() {
     var mine = cloud, id = state.planId;
     fill("versionList", [el("p", { class: "muted" }, "Loading…")]);
+    $("versionSettings").checked = false;
     $("versionsDialog").showModal();
     mine.vault.history(mine.file(id)).then(function (all) {
       fill("versionList", all.length < 2 ? [el("p", { class: "muted" }, "No earlier versions yet. Every change you make is kept from now on.")] : all.slice(1).map(function (v) {
@@ -2250,7 +2419,7 @@
             var next = S.normalize(raw, todayISO());
             next.dirty = next.dirty || next.rules.auto;
             $("versionsDialog").close();
-            if (state.planId === id) swapPlan(next, "Restored the version of " + when);
+            if (state.planId === id) swapPlan(next, "Restored the version of " + when, !$("versionSettings").checked ? "" : state.apart ? "apart" : "all");
           }).catch(function (err) { toast("Could not restore: " + err.message); });
         } }, "Restore"));
       }));
@@ -2278,7 +2447,7 @@
   }
 
   // iOS Safari suspends background tabs: push before going away, check the server on return.
-  function flush() { if (pushTimer) push(); }
+  function flush() { shareNow(); if (pushTimer) push(); }
   var lastWake = 0;
   function wake() {
     renderBanners();
@@ -2297,7 +2466,7 @@
   window.addEventListener("storage", function (e) {
     if (e.key !== lib.key(state.planId) || !e.newValue) return;
     whenIdle(function () {
-      try { var other = readPlan(state.planId); if (other && other.rev >= state.rev) { state = other; renderAll(); } } catch (err) {}
+      try { var other = readPlan(state.planId); if (other && other.rev >= state.rev) { state = other; seen = F.look(state); renderAll(); } } catch (err) {}
     });
   });
 
@@ -2353,6 +2522,7 @@
   } catch (e) {}
   if (settle()) save(); else persist();
   renderAll();
+  share();
   newDay();
   if (files.supported) files.restore(allPlans).catch(filesFailed);
   else {

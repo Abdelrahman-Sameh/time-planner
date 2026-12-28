@@ -8,11 +8,12 @@ require("../frontend/sky.js");
 require("../frontend/routines.js");
 require("../frontend/scheduler.js");
 require("../frontend/store.js");
+require("../frontend/shared.js");
 require("../frontend/adapt.js");
 require("../frontend/importer.js");
 require("../frontend/library.js");
 require("../frontend/autosave.js");
-const D = window.PlannerDays, E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary, P = window.PlannerPrayer, R = window.PlannerRoutines, A = window.PlannerAdapt;
+const D = window.PlannerDays, E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary, P = window.PlannerPrayer, R = window.PlannerRoutines, A = window.PlannerAdapt, C = window.PlannerShared;
 
 const MON = "2027-01-04";
 const rules = (over) => ({ ...S.defaultRules(MON), blocks: [], periods: [], prayer: { ...P.defaults(), on: false }, maxChunk: 0, ...over });
@@ -21,6 +22,8 @@ const task = (id, min1x, over) => ({ id, track: "A", title: id, min1x, note: "",
 const slots = (days) => days.flatMap((d) => d.slots.map((s) => ({ ...s, date: d.date })));
 const total = (list) => list.reduce((a, s) => a + s.dur, 0);
 const stateWith = (over) => ({ ...S.emptyState(MON), planId: "p", ...over });
+/** Changes a plan the way the app does: what the user touched is marked with the time. */
+const edited = (state, now, fn) => { const seen = C.look(state); fn(state); C.note(seen, state, now); return state; };
 
 test("parseDuration", () => {
   const cases = { "45": 45, "45m": 45, "2h": 120, "1.5h": 90, "1h 30m": 90, "1h30": 90, "1:30": 90, "2:14:19": 134, "90 min": 90, "2 hours": 120 };
@@ -141,10 +144,10 @@ test("late tasks are reported", () => {
 test("merge: newest edit per slot wins, so unchecking sticks, and both sides converge", () => {
   const base = stateWith({ rev: 1, updatedAt: 10, queue: [task("a", 60), task("b", 60)] });
   base.schedule = E.generateSchedule(rules(), base.queue, []).days;
-  base.schedule[0].slots[0].done = true; base.schedule[0].slots[0].mt = 5;
+  edited(base, 5, (s) => Object.assign(s.schedule[0].slots[0], { done: true, mt: 5 }));
   const a = S.clone(base), b = S.clone(base);
-  Object.assign(a.schedule[0].slots[0], { done: false, mt: 20 }); a.rev = 2; a.updatedAt = 20;
-  Object.assign(b.schedule[0].slots[1], { done: true, mt: 21 }); b.rev = 2; b.updatedAt = 21;
+  edited(a, 20, (s) => Object.assign(s.schedule[0].slots[0], { done: false, mt: 20 })); a.rev = 2; a.updatedAt = 20;
+  edited(b, 21, (s) => Object.assign(s.schedule[0].slots[1], { done: true, mt: 21 })); b.rev = 2; b.updatedAt = 21;
   const m = S.merge(a, b, 30);
   assert.deepEqual(m.state.schedule[0].slots.map((s) => s.done), [false, true]);
   assert.ok(m.push && m.changed);
@@ -155,7 +158,7 @@ test("merge: newest edit per slot wins, so unchecking sticks, and both sides con
 
 test("merge: two devices that tick in the same millisecond keep both ticks", () => {
   const slot = (id, done) => ({ id, itemId: "a", track: "A", title: id, note: "", at: 600, dur: 30, credit: 30, done, pinned: false, comment: "", mt: done ? 9 : 0 });
-  const plan = (one, two) => S.normalize(stateWith({ rev: 4, updatedAt: 9, schedule: [{ id: MON, date: MON, slots: [slot("s1", one), slot("s2", two)] }] }), MON);
+  const plan = (one, two) => S.normalize({ ...stateWith({ rev: 4, updatedAt: 9, queue: [task("a", 60)], schedule: [{ id: MON, date: MON, slots: [slot("s1", one), slot("s2", two)] }] }), version: 7 }, MON);
   const a = S.merge(plan(true, false), plan(false, true), 20), b = S.merge(plan(false, true), plan(true, false), 21);
   for (const r of [a, b]) {
     assert.deepEqual(slots(r.state.schedule).map((s) => s.done), [true, true]);
@@ -266,7 +269,7 @@ test("older plans: fixed prayer blocks become calculated times and the schedule 
   old.rules.auto = false;
   old.rules.blocks = [{ id: "1", name: "Asr", start: "14:50", dur: 30, days: [] }, { id: "2", name: "Gym", start: "18:00", dur: 60, days: [] }];
   const s = S.normalize(old, MON);
-  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [7, ["Gym"], true, 30, true, true]);
+  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [8, ["Gym"], true, 30, true, true]);
   const bad = S.normalize({ ...stateWith({}), rules: { ...rules(), prayer: { lat: "x", method: "nope", times: { fajr: { dur: 0, shift: 999 } } } } }, MON).rules.prayer;
   assert.deepEqual([bad.on, bad.lat, bad.times.fajr.dur, bad.times.fajr.shift], [true, P.defaults().lat, 5, 120]);
 });
@@ -608,7 +611,7 @@ test("version 6 plans: split-up entries become one period each, with the same ho
     x("Eid al-Fitr (expected)", "2027-03-09", "2027-03-12", [], "09:00", "17:00", 0, true), x("Exam week", "2027-04-01", "2027-04-07", [0, 1], "18:00", "20:00", 60)];
   const was = (iso) => { const e = old.rules.exceptions.find((v) => iso >= v.from && iso <= v.to && (!v.days.length || v.days.includes(E.isoWeekday(iso)))) || old.rules.week[E.isoWeekday(iso)]; return e.off ? "off" : [e.start, e.end, e.budget].join(); };
   const s = S.normalize(old, MON), r = s.rules;
-  assert.equal(s.version, 7);
+  assert.equal(s.version, 8);
   assert.deepEqual(r.periods.map((p) => [p.name, p.kind, p.hours]), [["Annual leave", "leave", "own"], ["Ramadan", "ramadan", "own"], ["Eid al-Fitr", "fitr", "off"], ["Exam week", "event", "own"], ["Arafah and Eid al-Adha", "adha", "off"]]);
   for (let d = MON, i = 0; i < 125; i++, d = E.addDays(d, 1)) { const p = E.dayPlan(d, r); assert.equal(p.on ? [E.fmtTime(p.start), E.fmtTime(p.end), p.budget].join() : "off", was(d), d); }
   assert.deepEqual([E.dayPlan("2027-01-05", r).label, E.dayPlan("2027-01-06", r).label], ["Extra time", "Day off"]);
@@ -695,7 +698,7 @@ test("version 5 plans gain routines without losing anything, and bad routines ar
   const old = { ...S.emptyState(MON), version: 5, queue: [S.newTask({ title: "x", min1x: 60 })] };
   delete old.history; delete old.rules.routines; delete old.rules.learn;
   const n = S.normalize(old, MON);
-  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [7, 1, [], true, {}]);
+  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [8, 1, [], true, {}]);
   n.rules.routines = [{ id: "a", repeat: "junk", dur: "x", when: "noon", log: { bad: 1, [MON]: { v: 5 } } }, { id: "a" }];
   const f = S.normalize(n, MON).rules.routines;
   assert.deepEqual([f[0].repeat, f[0].dur, f[0].when, f[0].log[MON].v], ["days", 30, "any", 1]);
@@ -757,7 +760,7 @@ test("merge: a session ticked offline stays on the day it was done, even if the 
   const lay = (s, today, nowMin) => { s.schedule = E.generateSchedule(A.rules(s), s.queue, s.schedule, { today, nowMin }).days; };
   lay(base, MON, 0);
   const phone = S.clone(base), pc = S.clone(base);
-  Object.assign(phone.schedule[0].slots[0], { done: true, est: 60, mt: 100 });
+  edited(phone, 100, (s) => Object.assign(s.schedule[0].slots[0], { done: true, est: 60, mt: 100 }));
   Object.assign(phone, { rev: 2, updatedAt: 100 });
   A.closeDays(pc, TUE, 480); lay(pc, TUE, 480);
   Object.assign(pc, { rev: 2, updatedAt: 200 });
@@ -852,7 +855,7 @@ test("v1 plans migrate with progress, rules and manual sprints", () => {
 
 test("version 2 plans migrate and keep their settings", () => {
   const n = S.normalize({ version: 2, planId: "k", rev: 4, rules: { name: "Mine" }, queue: [{ id: "a", title: "A", min1x: 60 }], schedule: [] }, MON);
-  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [7, "k", 4, "Mine", true, "task", ""]);
+  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [8, "k", 4, "Mine", true, "task", ""]);
 });
 
 const ctx = (over) => ({ rules: S.defaultRules(MON), today: MON, ...over });

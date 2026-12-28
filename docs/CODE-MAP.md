@@ -23,6 +23,7 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 | Day, week and month views | `calendar.js`; the list is `renderSchedule` in `app.js` |
 | Colours, light and dark | Variables at the top of `styles.css`; the choice in `theme.js`; how they were made in [DECISIONS](DECISIONS.md#how-the-colours-were-made) |
 | How two devices are combined | `merge` in `store.js`, `receive` and `reconcile` in `app.js` |
+| What is the same in all plans | `facts`, `fits` and `put` in `shared.js`; passing it on is `share` in `app.js` |
 | Talking to GitHub, encryption | `vault.js`, and `githubSync` in `app.js` |
 | Files on the computer | `autosave.js` |
 | What works offline | `FILES` in `sw.js` |
@@ -32,9 +33,10 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 
 1. A click or typing changes `state` in `app.js`: `changed()`, `inputsChanged()` for rules and tasks, or `undoable()` for what removes or replans.
 2. If planning is affected, `E.generateSchedule(A.rules(state), S.planQueue(state), state.schedule, clock())` works out the schedule.
-3. `save()` counts `rev` up. `persist()` writes to browser storage and to the plan file.
+3. `save()` marks what changed (`F.note`) and counts `rev` up. `persist()` writes to browser storage and to the plan file.
 4. With sync, `push()` sends the plan after a pause: 5 seconds for GitHub.
 5. `renderAll()` draws the visible tab.
+6. If the change concerns all plans, `share()` passes it on after 0.4 seconds and lays out the plans it reached.
 
 Coming in: `check()` or `watch()` finds news, `receive()` validates and merges, and the plan is drawn once nobody is typing (`whenIdle`).
 
@@ -144,6 +146,21 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `TEMPLATES`, `ROUTINE_PRESETS` | Starting points to pick from |
 | `uid(prefix)`, `clone(x)` | Ids and copies |
 
+### shared.js
+
+`window.PlannerShared`, `F` in `app.js`. Pure. The keys are in [DATA-FORMAT](DATA-FORMAT.md#marks).
+
+| Function | Does |
+|---|---|
+| `facts(state)` | Everything in a plan that has a mark: `{ key: value }` |
+| `isShared(key)` | True for what all plans share, false for tasks and stories |
+| `look(state, was)`, `note(seen, state, now)` | Remember a plan; later mark what the user changed since |
+| `give(from, to, common)` | **Passes on what is newer.** The one rule behind sharing and syncing |
+| `ahead(from, to)` | Has `from` anything newer? |
+| `align(plans)` | Brings plans in line; returns those that changed, and whether to lay them out again |
+| `adopt(from, to)` | Gives a plan the settings of another: new plans, imports |
+| `differences(plans)`, `choose(plan, plans, now)` | Settings from before version 8 that differ, and the user's decision |
+
 ### adapt.js
 
 `window.PlannerAdapt`, `A` in other files. Pure.
@@ -225,7 +242,8 @@ Everything on the page. Exposes nothing. In this order:
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
 | Planner | `renderPlanner`, `renderDays`, `periodRow`, `openDay`, `renderPrayers`, `renderTasks`, `renderStories`, `renderCategories` |
 | Import | `importFiles`, `previewText`, `renderPreview` |
-| Plans and files | `showPlan`, `addPlan`, `deletePlans`, `renderPlans`, `showFiles` |
+| Plans and files | `showPlan`, `addPlan`, `swapPlan`, `deletePlans`, `renderPlans`, `showFiles` |
+| The same in all plans | `share`, `shareSoon`, `common`, `spread`, `chooseSettings`, `setApart`, `send` |
 | Drawing | `renderAll`, `hidden`, `switchTab`, `typing`, `whenIdle` |
 | Buttons | `actions`: one entry per `data-action` in `index.html` |
 | Sync | `startSync`, `receive`, `reconcile`, `syncPlan`, `githubSync`, `firebaseSync`, `wake`, `flush` |

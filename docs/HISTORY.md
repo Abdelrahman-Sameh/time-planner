@@ -88,6 +88,19 @@ Asked for: full documentation in Markdown that can be read back in every later c
 - Until then the public repository was the project folder itself, with private files inside it that git was told to ignore. The folder still had the app's old name, which by now belonged to the private backup. Now the repository has its own folder, `time-planner/`, and private files lie beside it. Nothing had to be renamed, so the save folder, the chats and the site were not affected.
 - The move was rehearsed on a copy, with all tests, before the real one.
 
+## 14. The same settings in all plans (28 December)
+
+Asked for: a change of settings should count at once in all plans, present and future; what two plans have in common should stay in step, but only if that is safe; and a check whether the plans stay sound after changed hours and new courses.
+
+- **The reason was real.** The owner had changed the hours in one plan. The other one, with the same courses and more, still had the old ones, and nothing said so.
+- **Shared now:** settings, routines, events, and finished sessions of the same step. **Not shared**, because nobody would see it happen: tasks, their order, stories and sessions placed by hand.
+- **How:** each plan keeps a full copy, with the time of the last change of every fact. The newest wins. The same rule now merges two devices, which also ended an old limit: tasks added on two devices while they were apart are both kept.
+- **Existing plans** that differ are not evened out silently. The app asks once.
+- **Checked** with more than a thousand random sequences on two pretend devices, with planted mistakes, and with copies of real plans. That found: a missed session that stayed although its work was done in the other plan, a plan that could have beaten newer tasks after receiving a setting, and earlier versions that no longer brought settings back.
+- **The review** of a large plan: a new course of 40 hours at the end moved none of its several hundred sessions, and adding and deleting one gave back exactly the same plan. A script beside the repository repeats this for any plan.
+
+The data format is now version 8, so every device has to reload the app before editing.
+
 ## Where it stands
 
 As of 28 December 2026:
@@ -95,7 +108,7 @@ As of 28 December 2026:
 | Part | State |
 |---|---|
 | App | Live and free, used on a computer and a phone |
-| Data format | Version 7 |
+| Data format | Version 8 |
 | Sync | Through a private GitHub repository. Saves in the new format have arrived there |
 | Firebase | Still in the code, to be removed once nobody uses it |
 | Tests | Unit tests, a test for these documents, and browser checks beside the repository |

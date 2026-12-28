@@ -58,6 +58,10 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Requirement | Where | Checked by |
 |---|---|---|
 | Several plans side by side; old ones stay | `library.js` | `library: plans are stored side by side` |
+| A change of settings counts at once in all plans, also in later ones | `share`, `shared.js` | `shared: a setting changed in one plan counts in all of them at once`; browser |
+| Events and finished work are the same in all plans that have them, without loss or conflict | `give` in `shared.js` | `shared: two devices with several plans, offline now and then` |
+| What cannot be seen from the open plan is not changed in another: tasks, order, placed sessions | `fits` in `shared.js` | `shared: deleting a task or changing it in one plan touches no other plan` |
+| A new course or a new version of a plan never costs settings or progress | `addPlan`, `swapPlan` | `shared: a new plan takes the settings over`; browser |
 | One named JSON file per plan, always up to date | `autosave.js` | `plan files get safe, unique names`; browser |
 | Importing the same plan again updates it | Import dialog | Browser |
 | Every change is saved at once | `persist()` | Browser, with a reload |

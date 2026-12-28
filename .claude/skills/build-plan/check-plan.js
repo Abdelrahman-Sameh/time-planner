@@ -1,7 +1,7 @@
 /* Checks a plan file: node check-plan.js plan.json. Exits with 1 if it finds a problem. */
 const fs = require("fs"), path = require("path");
 global.window = {};
-for (const f of ["prayer", "days", "routines", "scheduler", "store"]) require(path.join(__dirname, "../../../frontend", f + ".js"));
+for (const f of ["prayer", "days", "routines", "scheduler", "store", "shared"]) require(path.join(__dirname, "../../../frontend", f + ".js"));
 const E = window.PlannerEngine, S = window.PlannerStore;
 
 const raw = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));

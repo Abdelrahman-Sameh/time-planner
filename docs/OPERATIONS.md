@@ -55,6 +55,8 @@ First-time setup is in the [README](../README.md#sync-between-devices-optional).
 | Passcode lost | Nobody can reset it | Plans are still on the devices. Create a new empty repository and connect again |
 | Plan files have an old date | The browser wants permission again | **Settings → Save plans as files → Continue saving**, or choose the folder again |
 | A plan was changed or emptied by mistake | | **Undo**, or **Settings → Earlier versions of this plan** if it syncs through GitHub |
+| The settings were spoiled | They are the same in all plans, so another plan does not help | **Settings → Earlier versions of this plan**, tick **Also bring back the settings of that time**. Or import a plan file and choose to use its settings in all plans |
+| One plan shows other hours than the rest | It is kept apart, or the question which settings count is still open | **Planner → Rules → This plan**, or **Choose** in the notice |
 | A plan was deleted by mistake | | Import its file from the "Deleted plans" subfolder |
 | The app still looks old | The old page is still open | Close it completely and open it again |
 

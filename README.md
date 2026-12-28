@@ -10,7 +10,7 @@ Open it at `https://abdelrahman-sameh.github.io/time-planner/`, or run it locall
 - **Your availability:** hours and a planned amount per weekday, annual leave and other special times with their own hours, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
 - **Ramadan and the Eids** are predicted every year, and prayer times for every day.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
-- **Several plans:** keep old, current and future plans side by side, each with its own hours, schedule and progress.
+- **Several plans:** keep old, current and future plans side by side, each with its own tasks and schedule. Settings, events and finished sessions are the same in all of them.
 - **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Routines:** things that repeat daily, weekly, monthly or yearly, at a time, after a prayer, or as a checklist, with their history.
 - **Adapts by itself:** unfinished work moves on after its day, sessions get the time they really take, and weekdays that never work out get lighter.
@@ -104,13 +104,28 @@ There is no off switch in the app. If you do not need prayer times, export the p
 
 ### Keeping several plans
 
-Tap the plan name at the top to create, open, duplicate or delete plans. To clean up, tick several plans and delete them together, or press **Select older copies**; Undo brings them back. Importing asks whether to add the file as a new plan or replace the open one. If you already have that plan, it offers to update it instead of adding another copy. Plans do not avoid each other's sessions: follow one at a time, and use stories to mix several goals in one plan.
+Tap the plan name at the top to create, open, duplicate or delete plans. To clean up, tick several plans and delete them together, or press **Select older copies**; Undo brings them back. Plans do not avoid each other's sessions: follow one at a time, and use stories to mix several goals in one plan.
+
+What belongs to you is the same in every plan, now and in plans you add later:
+
+| The same in all plans | Belongs to one plan |
+|---|---|
+| Hours, special times, changed days, prayer times, busy times, planning rules | Tasks and stories, their order and dates |
+| Routines and their history | Sessions you moved or placed |
+| Events, also when you move or delete them | Notes, categories, name and start date |
+| Finished sessions of a step that is in both plans, with the same name | |
+
+When a change reaches another plan, that plan is laid out again at once, and the message says so, including a new finish date.
+
+- **Keep one plan separate:** switch off **Same settings, events and finished sessions as my other plans** in **Planner → Rules → This plan**. Switched on again, it takes over the common settings.
+- **Plans from before this version** can have different settings. The app then asks once which plan's settings count for all, and changes nothing until you answer.
+- **Importing** asks whether to add the file as a new plan or replace the open one. If you already have that plan, it offers to update it instead of adding another copy. Your settings, events and finished sessions stay. To take the settings from the file, for example from a backup, choose that under **Settings, such as hours and prayers**.
 
 ### Saving plans as files
 
 **Settings → Save plans as files → Choose folder** keeps one JSON file per plan, named after the plan, and updates it a moment after every change. This needs Edge or Chrome on a computer, with the app open. Phones cannot write to a folder, but their changes reach the files through sync the next time the app is open on the computer. The browser may ask you to allow access again after a restart; the app shows a **Continue saving** button when it does.
 
-The files are copies: to load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. When you delete a plan, its file moves to the subfolder **Deleted plans**.
+The files are copies, and each one holds everything: tasks, settings, routines, events and progress. To load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. When you delete a plan, its file moves to the subfolder **Deleted plans**.
 
 ### Splitting a big story into steps
 

@@ -52,6 +52,10 @@ Other rules that paid off:
 - Give the format a version number at once. Older versions must refuse newer data, not overwrite it.
 - Never let an import replace data without asking. Offer "add" first, and recognise something that is already there, or copies pile up.
 - Merge small facts, such as a tick or a note, by their own timestamps. Two devices can save in the same millisecond, so decide ties in the same way on both.
+- **Ask of every field whether it belongs to the person or to the document.** Settings were stored in each plan, because each plan had to be complete. That is right for storage, but the user expects one change to count everywhere.
+- **Keep a time for each fact, also for its removal.** Then "the newest wins" is the only rule, and copies can meet in any order. Without a mark for removals, an old copy brings deleted things back.
+- **Passing something on is not an edit.** If it raises the version of the receiving copy, an old copy can beat newer work from another device.
+- Test merging with random sequences on several devices, and plant mistakes in a copy to see whether the test notices them. Two of eight went unnoticed at first.
 - Encrypted data without a way to reset the passcode needs a clear warning before it is used.
 - Files that a browser writes into a folder can stop silently when the permission ends. Show the time of the last save.
 

@@ -1,6 +1,6 @@
 # Data format
 
-Every field of a plan, and every place where the app stores something. Format **version 7**.
+Every field of a plan, and every place where the app stores something. Format **version 8**.
 
 `tests/docs.test.js` compares the tables below with the real objects, so a field that is added or removed without changing this page fails the tests.
 
@@ -24,6 +24,8 @@ One object per plan. An exported file and a plan file in the save folder hold ex
 | `updatedAt` | Time of the last save; decides when `rev` is equal |
 | `notes`, `notesMt` | Free text of the plan, and when it was last edited |
 | `dirty` | The schedule is out of date. With `rules.auto` on: lay it out again when opened |
+| `apart` | This plan keeps its settings, events and finished sessions to itself |
+| `marks` | When the user last changed each fact: `{ key: time }`. See below |
 | `history` | Planned and done minutes per day |
 | `rules` | Hours, special times, prayers, routines and planning rules |
 | `stories` | Big goals |
@@ -31,6 +33,20 @@ One object per plan. An exported file and a plan file in the save folder hold ex
 | `schedule` | Result: `[{ id, date, slots }]`, sorted by date |
 
 `queue` and `rules` are what the user wants. `schedule` is worked out from them, plus finished sessions, events and wishes.
+
+### Marks
+
+| Key | Fact | Goes to |
+|---|---|---|
+| `rule:NAME` | One setting in `rules`, such as `rule:week` | All plans |
+| `period:ID`, `block:ID`, `routine:ID`, `day:DATE` | One entry of these lists | All plans |
+| `event:ID` | An event, by the id of its slot | All plans |
+| `done:ID` | A finished session, by the id of its slot | Plans with the same step |
+| `task:ID`, `story:ID` | A task or story | The same plan on other devices |
+
+- A mark without its entry means: removed at that time. It is kept for 400 days, so that an old copy cannot bring the entry back.
+- An entry without a mark is from before version 8. It is never passed on by itself.
+- `name`, `startDate`, `categories`, `boost` and `hushed` belong to one plan and have no marks. Ticks of routines have their own `mt`.
 
 ## Rules
 
@@ -206,6 +222,7 @@ While planning, a wish can also carry `grown`, the length together with another 
 | 5 | Calculated prayer times instead of fixed blocks |
 | 6 | Routines and learning |
 | 7 | Periods with hours per weekday, single days, wishes, story colours |
+| 8 | `marks` and `apart`: settings, events and finished sessions are the same in all plans |
 
 To change the format: raise `VERSION`, add a step to `MIGRATIONS`, extend `normalize()`, write a test with an old plan, and update this page. Then every device has to reload the app, because older versions refuse the new format.
 

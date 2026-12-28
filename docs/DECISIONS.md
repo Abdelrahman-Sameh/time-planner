@@ -9,14 +9,20 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Browser storage is the main copy | Every change is saved at once, with or without a connection. |
 | Sync through a private GitHub repository, encrypted | The code is already on GitHub, so it needs no second provider. Plans are unreadable without the passcode, and every save can be restored. The price: changes take up to about 30 seconds, and the key has to be renewed. |
 | Firebase stays as the second way | It worked and is instant. Removing it would cut off devices that still use it. Its scripts load only when it is used. |
-| A clash is merged, not refused | The same merge as before: the newer plan wins, and ticks, comments and notes count one by one. |
+| A clash is merged, not refused | The newer plan wins, and each task, setting, event, tick, comment and note counts by its own newest change. |
 | New repository `time-planner` with a clean history | The app plans anything, not only study, and a public repository should start without old drafts. Sites of one account share browser storage, so plans appear at the new address by themselves. |
 | Hosting stays on GitHub Pages, in a public repository | Free and nothing to run. A private repository would need a paid plan, and the site would be public even then. The repository holds only code; plans never go into it. |
 | With Firebase there is no login; the room ID is the secret | Simplest option for personal use. The room ID must be long and random. |
 | Prayer times are calculated and always kept free | Fixed times are wrong within weeks. Requested as a rule that cannot be switched off by accident, so the only off switch is in the plan file. Calculated locally, so it works offline and shares no location. |
 | Stories only group tasks | Big goals can be split into steps without the scheduler knowing about stories. |
-| New plans run in series | One task after another is the default. "Share time between categories" is a choice per plan. |
-| Several standalone plans | Old, current and future plans stay side by side. They do not avoid each other's sessions, so goals followed in the same weeks belong in one plan, as stories. |
+| New plans run in series | One task after another is the default. "Share time between categories" is one of the settings that all plans have in common. |
+| Several plans, with their own tasks | Old, current and future plans stay side by side. They do not avoid each other's sessions, so goals followed in the same weeks belong in one plan, as stories. |
+| Settings, events and finished work are shared between plans | They are facts about the person: the free hours are the same whatever plan is open, and a finished lesson is finished. When each plan had its own, a change in one left the others wrong without a sign. |
+| Tasks, order and placed sessions are not shared | Only one plan is on the screen. A deleted task or a moved session would change a plan that nobody is looking at, and could fit there badly. |
+| Every plan keeps a full copy of what is shared | One common file would be simpler to change, but then an export, a backup or a synced plan would be incomplete, and one damaged file would hurt all plans. Copies with times repair each other. |
+| The newest change wins, for each fact on its own | It gives the same result in whatever order plans and devices meet. A test tries random orders on two devices. |
+| Plans that differ from before are not evened out by guessing | Only the user knows which hours are right. The app asks once, suggests the plan changed last, and until then leaves everything as it is. |
+| Restoring a version or importing a file keeps the settings, unless asked | Most people restore because of lost tasks. Taking old hours along would change all plans. The choice is in the dialog. |
 | Importing asks: add or replace | Adding is the first choice, so an import cannot silently destroy progress. |
 | One JSON file per plan, one-way | A readable copy that updates itself. Reading files back would create a second sync system with its own conflicts. Browsers allow it only in Edge and Chrome on a computer; phone progress arrives through sync. The file of a deleted plan moves to a subfolder, so the folder shows the same plans as the app and nothing is lost. |
 | Importing a plan you already have updates it | Every import used to add another copy. Matching is by `planId`, then by name. |
@@ -59,7 +65,8 @@ Grey (`c7`) has the same lightness and hardly any strength. Contrast is at least
 
 ## Known limits
 
-- After several moves put back in a different order, parts of one task can end up with different lengths than before. "Let the planner decide" always restores the plan.
+- The order of tasks and the sessions you placed come from the plan that was changed last. Changing the order on two devices while they are apart keeps one of the two orders; no task is lost.
+- After several moves put back in a different order, and after about one in 1,000 single moves, parts of one task can end up with different lengths than before. "Let the planner decide" always restores the plan.
 - The look of the iPhone's clock area follows reports from other developers, because Apple does not document it.
 - Learning needs history: about 5 finished sessions per category, or a few weeks per weekday. It knows only what is ticked in the app.
 - Notifications work only while the app is open. The calendar export covers reminders until then.

@@ -3,7 +3,7 @@
 window.PlannerStore = (function () {
   var E = window.PlannerEngine, P = window.PlannerPrayer, D = window.PlannerDays;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
-  var VERSION = 7;
+  var VERSION = 8;
   var seq = 0;
 
   function uid(prefix) {
@@ -36,7 +36,7 @@ window.PlannerStore = (function () {
 
   function emptyState(today) {
     return {
-      version: VERSION, planId: uid("p"), rev: 0, updatedAt: 0, notes: "", notesMt: 0, dirty: false,
+      version: VERSION, planId: uid("p"), rev: 0, updatedAt: 0, notes: "", notesMt: 0, dirty: false, apart: false, marks: {},
       rules: defaultRules(today), stories: [], queue: [], schedule: [], history: {}
     };
   }
@@ -176,6 +176,15 @@ window.PlannerStore = (function () {
         list(d.slots).forEach(function (x) {
           if (x.pinned && x.itemId) x.wish = E.wishHere(d.date, x, { before: num(x.before, 0, 0, 1e6), home: { date: x.lead ? d.date : "", at: 0 }, keep: false });
         });
+      });
+      return s;
+    },
+    7: function (old) { // settings, events and finished sessions are shared between plans. Ticks already had a time; the rest starts without one
+      var s = clone(old);
+      s.version = 8;
+      s.marks = {};
+      list(s.schedule).forEach(function (d) {
+        list(d.slots).forEach(function (x) { if (x.done && x.itemId && x.mt > 0) s.marks["done:" + x.id] = x.mt; });
       });
       return s;
     }
@@ -344,11 +353,17 @@ window.PlannerStore = (function () {
       E.sortSlots(target.slots);
     });
 
-    return {
+    var out = {
       version: VERSION, planId: str(raw.planId) || uid("p"), rev: num(raw.rev, 0, 0, 1e12), updatedAt: num(raw.updatedAt, 0, 0, 1e15),
-      notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, history: history, rules: rules, stories: stories, queue: queue,
+      notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, apart: !!raw.apart, marks: {}, history: history, rules: rules, stories: stories, queue: queue,
       schedule: Object.keys(plan).sort().map(function (k) { return plan[k]; })
     };
+    var have = window.PlannerShared.facts(out), marks = raw.marks && typeof raw.marks === "object" ? raw.marks : {};
+    Object.keys(marks).forEach(function (k) { // removals are remembered for 400 days, so that an old copy cannot bring them back
+      var m = Math.round(num(marks[k], 0, 0, 1e15));
+      if (m && /^(rule|period|block|routine|day|event|done|task|story):./.test(k) && (k in have || (m > E.isoToDate(today).getTime() - 400 * 864e5 && !(k.slice(0, 4) === "day:" && k.slice(4) < E.addDays(today, -60))))) out.marks[k] = m;
+    });
+    return out;
   }
 
   /** v1 had fixed vacation/Friday/after-work rules, a prayer list, and matched progress by title. */
@@ -464,50 +479,35 @@ window.PlannerStore = (function () {
   function isNewer(a, b) { return a.rev !== b.rev ? a.rev > b.rev : a.updatedAt > b.updatedAt; }
 
   /**
-   * Combines two normalized states of the same plan. The newer one (rev, then updatedAt) supplies the plan;
-   * for each slot's done/comment, and for the notes, the most recent edit wins on its own.
+   * Combines two normalized states of the same plan. The newer one (rev, then updatedAt) supplies the plan. Tasks, settings,
+   * events and finished sessions each count by their own newest change (see shared.js), and so do comments and the notes.
    * Returns { state, changed: local must update, push: cloud must update }.
    */
   function merge(local, remote, now) {
-    // The same stamp nearly always means the same plan, but two devices can save in the same millisecond: still look for ticks.
+    var C = window.PlannerShared;
+    // The same stamp nearly always means the same plan, but two devices can save in the same millisecond: still look for news.
     var tie = local.rev === remote.rev && local.updatedAt === remote.updatedAt, localWins = tie || isNewer(local, remote);
     var out = clone(localWins ? local : remote), other = localWins ? remote : local;
-    var edits = {}, added = false;
-    other.schedule.forEach(function (d) { d.slots.forEach(function (s) { edits[s.id] = { slot: s, date: d.date }; }); });
-    var kept = []; // sessions finished on one device after the other had already planned them for another day
+    var comments = {}, added = false;
+    other.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (!s.done) comments[s.id] = s; }); });
     out.schedule.forEach(function (d) {
-      d.slots = d.slots.filter(function (s) {
-        var o = edits[s.id] && edits[s.id].slot;
-        if (o && o.mt > s.mt && o.done && !s.done && s.itemId && edits[s.id].date !== d.date) { kept.push(edits[s.id]); return false; }
-        if (o && o.mt > s.mt) { s.done = o.done; if (o.est) s.est = o.est; s.comment = o.comment; s.mt = o.mt; added = true; }
-        return true;
+      d.slots.forEach(function (s) {
+        var o = comments[s.id];
+        if (o && !s.done && o.mt > s.mt) { s.comment = o.comment; s.mt = o.mt; added = true; }
       });
     });
-    kept.forEach(function (k) {
-      var day = out.schedule.find(function (d) { return d.date === k.date; });
-      if (!day) {
-        out.schedule.push(day = { id: k.date, date: k.date, slots: [] });
-        out.schedule.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-      }
-      day.slots.push(clone(k.slot));
-      day.slots.sort(function (a, b) { return a.at - b.at; });
-      if (out.history[k.date] && out.history[k.date].closed) out.history[k.date].done += k.slot.dur;
-      out.dirty = added = true; // lay out again: that time is free, and the lengths may differ
-    });
-    // Every tick of a routine counts on its own too, so two devices can tick different ones.
-    out.rules.routines.forEach(function (r) {
-      var twin = other.rules.routines.find(function (x) { return x.id === r.id; });
-      if (twin) Object.keys(twin.log).forEach(function (d) {
-        if (twin.log[d].mt > (r.log[d] ? r.log[d].mt : 0)) { r.log[d] = clone(twin.log[d]); added = true; }
-      });
-    });
+    var news = C.give(other, out);
+    if (news.moved) out.dirty = true; // lay out again: that time is taken or free, and lengths may differ
     Object.keys(other.history).forEach(function (d) {
       if (!out.history[d]) { out.history[d] = clone(other.history[d]); added = true; }
     });
     if (other.notesMt > out.notesMt) { out.notes = other.notes; out.notesMt = other.notesMt; added = true; }
-    if (added) { out.rev = Math.max(local.rev, remote.rev) + 1; out.updatedAt = now; }
-    if (tie && !added) return { state: local, changed: false, push: false };
-    return { state: out, changed: !localWins || added, push: localWins || added };
+    added = added || news.moved;
+    if (tie && !added && !news.any && !C.ahead(local, remote)) return { state: local, changed: false, push: false };
+    // On a tie only facts can differ. If this side has nothing newer, the other one already has the result.
+    var push = tie ? C.ahead(out, remote) : localWins || added;
+    if (added && push) { out.rev = Math.max(local.rev, remote.rev) + 1; out.updatedAt = now; }
+    return { state: out, changed: !localWins || added || news.any, push: push };
   }
 
   /** Accepts YYYY-MM-DD, today, tomorrow or a weekday name (the next one). Returns "" if not a date. */

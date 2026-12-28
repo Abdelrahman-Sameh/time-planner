@@ -22,6 +22,8 @@ Read first, in `docs/`:
 2. **Code.** Easy to miss:
    - new frontend file: add it to `index.html` (before `app.js`) and to `FILES` in `sw.js`
    - new state field: add it to `normalize()`; format change: raise `VERSION` and add a migration
+   - new setting in `rules`: decide whether it belongs to the person (add it to `RULES` in `shared.js`) or to one plan
+   - code that replaces `state` by something the user did not type sets `seen = F.look(state)`; other contents for a plan go through `swapPlan()` or `addPlan()`
    - code that stores a plan must also call `files.save(plan)`
    - anything that removes or replans goes through `undoable()`
    - never edit other slots to make room: change an input and call `generateSchedule`, so that every change can be taken back

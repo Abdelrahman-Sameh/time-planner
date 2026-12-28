@@ -430,6 +430,8 @@ window.PlannerEngine = (function () {
       var now = clock(o.date), over = o.slot.at + o.slot.dur <= now;
       if (o.slot.id === opts.free || !(o.slot.pinned || o.slot.wish || o.slot.at <= now)) return letGo(o.slot);
       var s = copy(o.slot);
+      // Work finished in another plan or on another device can cover a session that looks missed here.
+      if (over && !(s.wish && s.wish.own) && (credit[s.itemId] || 0) + s.credit > known[s.itemId].min1x + 5) return letGo(s);
       if (over ? s.pinned || (opts.leaveMissed && current(o.date)) : s.at <= now && goesOn(o.date, s)) return keep(o.date, s);
       if (s.pinned && !s.wish) s.wish = wishHere(o.date, s);
       if (s.pinned && s.at <= now && s.dur > s.wish.dur) s.wish.grown = { dur: s.dur, credit: s.credit }; // it is running, so it stays as it is

@@ -433,6 +433,7 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--raised); font-fam
 dialog { width: min(600px, calc(100vw - 24px)); max-height: 90vh; padding: 22px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgba(5, 9, 13, 0.6); }
 dialog h2 { margin-bottom: 14px; overflow-wrap: anywhere; }
+dialog h2:focus { outline: 0; } /* it only holds the focus so that no button does */
 dialog .grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 dialog p.muted { margin-bottom: 10px; }
 .dialog-actions { margin: 18px 0 0; }
@@ -444,6 +445,7 @@ dialog p.muted { margin-bottom: 10px; }
 .plan-row .badge { margin-left: 8px; }
 .plan-row > input { align-self: flex-start; margin-top: 2px; }
 .plan-row > .plan-about, .plan-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-row div > .btn { margin-top: 8px; }
 #importPlanForm .first { order: -1; }
 #planForm { padding-top: 14px; border-top: 1px solid var(--line); }
 #importRows { max-height: 46vh; overflow: auto; }

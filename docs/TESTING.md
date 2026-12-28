@@ -2,7 +2,7 @@
 
 | Layer | Command | Covers |
 |---|---|---|
-| Unit tests | `node --test` | Prayer times, special times, routines, scheduling, moves taken back, import, merging, plan sets, encryption and conflicts against a pretend GitHub |
+| Unit tests | `node --test` | Prayer times, special times, routines, scheduling, moves taken back, import, merging, plan sets, encryption and conflicts against a pretend GitHub. `shared.test.js` lets two devices with several plans change things at random; `SEED=1000 RUNS=300` tries other sequences |
 | Documents | `node --test tests/docs.test.js` (part of `node --test`) | Links, functions, fields, storage keys, folders and names in `docs/` match the code |
 | Syntax | `node --check frontend/app.js` | `app.js` has no unit tests |
 | Plan files | `node .claude/skills/build-plan/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
@@ -33,6 +33,7 @@ Only the visible tab is drawn, and the inside of a day, story or "More" section 
 - **Contrast:** for every visible text, field and symbol, compare its colour with the background behind it, including transparency. Text needs 4.5, large text and symbols 3.
 - **iPhone and paper:** pretend a Home Screen app (`navigator.standalone`) and a notch (`Emulation.setSafeAreaInsetsOverride`), and look at the print view in the dark theme.
 - **Two versions at once:** update one of two synced devices. The old one must ask for the update and overwrite nothing.
+- **Two plans on two devices:** change a setting, tick a session and add tasks on both while one is offline. Afterwards both must hold the same, nothing may be missing, and the saves must stop.
 - **Speed:** measure a tick and a move with a plan of several hundred sessions. Both should stay under 0.1 seconds on a computer.
 
 ## Stress test
