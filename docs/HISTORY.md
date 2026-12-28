@@ -127,9 +127,18 @@ Proposed together with the habits, for daily use, and accepted by the user.
 - One notice in the first three days of a week, and never again for that week once it is read.
 - No new data: it counts what was already recorded, so it also works for earlier weeks.
 
+## 18. Guides for using and developing (29 December)
+
+The user asked for everything to be documented in a clear structure: the information, the process, how to develop the app and how to use it.
+
+- The README had grown to one long page that was front page, guide and setup in one. It is now a front page.
+- [USER-GUIDE](USER-GUIDE.md): first steps, what to do each day, week and month, every screen with pictures, and questions and answers. **Settings → Help** leads to it.
+- [DEVELOPING](DEVELOPING.md): setting up a computer, the process from a wish to a live change, recipes, and where to look when something fails.
+- The steps for going live now include the search for private data and the owner's yes, which had only been written in the skills.
+
 ## Where it stands
 
-As of 28 December 2026:
+As of 29 December 2026:
 
 | Part | State |
 |---|---|

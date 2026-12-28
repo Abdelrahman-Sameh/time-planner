@@ -33,10 +33,10 @@ PROJECT FOLDER                    private, backed up to a private repository
     ├── icon.svg, icon-180.png    icons; the PNG is for the iPhone
     ├── frontend/                 the app's code, look and font
     ├── tests/                    tests for `node --test`
-    ├── docs/                     this documentation
+    ├── docs/                     this documentation; `images/` holds the pictures of the guide
     ├── examples/                 a complete plan with neutral values
     ├── .claude/skills/           steps for Claude Code: planner-feature, build-plan
-    ├── README.md                 user guide
+    ├── README.md                 front page: what it is, and where to read on
     ├── CLAUDE.md                 rules for the code, read by Claude Code
     └── .gitattributes, .gitignore
 ```
@@ -53,6 +53,7 @@ The public repository works alone. Without the private folder around it, only th
 | Test without private data | `time-planner/tests/` |
 | Test that needs a real plan | `my-notes/scripts/` |
 | Document for everyone | `time-planner/docs/`, and into the table in [docs/README](README.md) |
+| Picture for a document | `time-planner/docs/images/`, made from the example plan only |
 | Note about the owner, a real plan, a list of private links | `my-notes/` |
 | Plan file made for importing | `my-notes/new-plans/`. Never into the save folder: those files are live data |
 | Temporary file | Outside the project |

@@ -19,13 +19,16 @@ There is no server, and nothing to pay or renew except the GitHub key, if it has
 ## Put a change live
 
 1. If the data format changed, export the plans first: **Settings → Export this plan (.json)**.
-2. Run `node --test` and the browser checks ([TESTING](TESTING.md)).
-3. Commit on `master` and push. Pushing changes the live site, usually within two minutes.
-4. Compare the live files with the commit:
+2. Run `node --test` and the browser checks ([TESTING](TESTING.md)), and commit on `master`.
+3. **Look for private data** in everything that will be published, including tests, examples, pictures and commit messages: names, addresses, keys, links, real hours, city, habits. `git log origin/master..master` and `git diff origin/master master` show it all.
+4. **Ask the owner.** One yes covers one push.
+5. Push only this branch: `git push origin master`. Never `--tags`, `--all` or `--mirror`, because old local tags can hold private versions. The site changes within about two minutes.
+6. Compare the live files with the commit:
    ```bash
    bash .claude/skills/planner-feature/check-live.sh
    ```
-5. Reload the app on every device before editing.
+7. **On every device:** wait for **Synced**, then reload the computer, and close and reopen the phone app. If the format changed, do this before editing anything.
+8. Save the private files too, if they changed ([below](#keep-the-private-files-safe)).
 
 ## Undo a change
 
@@ -40,7 +43,7 @@ If the change raised `VERSION`, do not go back: plans saved in the newer format 
 3. On the new device: **Settings → Sync between devices → Setup code**. Paste the code and type the passcode.
 4. Tick a session on one device and check that it appears on the other within about 30 seconds.
 
-First-time setup is in the [README](../README.md#sync-between-devices-optional).
+First-time setup is in the [user guide](USER-GUIDE.md#sync-between-devices).
 
 ## When something goes wrong
 
@@ -118,4 +121,4 @@ When no device uses it any more and sync through GitHub has worked for a while:
 
 1. Check that every device shows the same plans.
 2. Delete the data in the Firebase console, or the whole project. This cannot be undone.
-3. In the code, remove `firebaseSync()`, its form, its hosts in the Content-Security-Policy and its part of the README.
+3. In the code, remove `firebaseSync()`, its form, its hosts in the Content-Security-Policy and its part of the user guide.

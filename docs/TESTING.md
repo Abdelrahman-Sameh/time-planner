@@ -24,6 +24,12 @@ A Node script of about 100 lines, no packages:
 
 Give every script its own ports, so several can run at once. More than about three browsers together makes them fail from load alone; run a failed one again by itself before looking for a bug. Wait for a result, not for a fixed time.
 
+Three things that made good code look broken:
+
+- **Animations.** Measure colours only when `document.getAnimations()` has nothing running, or a window that is fading in fails.
+- **The time of day.** A check that passes at noon can fail at 23:50. Set the clock in the check.
+- **Reloads.** `Runtime.evaluate` can wait forever while a page is being replaced. Give each call a time limit and try again.
+
 Only the visible tab is drawn, and the inside of a day, story or "More" section is built when it is opened. A check has to go there first.
 
 - **Two devices:** serve the same app on two ports. Each has its own storage.
@@ -34,7 +40,13 @@ Only the visible tab is drawn, and the inside of a day, story or "More" section 
 - **iPhone and paper:** pretend a Home Screen app (`navigator.standalone`) and a notch (`Emulation.setSafeAreaInsetsOverride`), and look at the print view in the dark theme.
 - **Two versions at once:** update one of two synced devices. The old one must ask for the update and overwrite nothing.
 - **Two plans on two devices:** change a setting, tick a session and add tasks on both while one is offline. Afterwards both must hold the same, nothing may be missing, and the saves must stop.
+- **Offline:** cut the connections on the server (`request.socket.destroy()`). Closing the server is not the same: Windows takes about two seconds to refuse a closed port, and the check then measures that.
+- **The start of the app without internet:** load it once with the service worker, cut the connections, load it again.
 - **Speed:** measure a tick and a move with a plan of several hundred sessions. Both should stay under 0.1 seconds on a computer.
+
+## Pictures for the guide
+
+The pictures in `docs/images/` are made by a script in the same way: it loads `examples/study-plan.json`, sets the clock and the time zone of the example, adds an invented routine and habit, and saves each screen. Make them again when a screen changes. Never take them from a real plan, and look at each one before a commit, because the search for private data cannot read pictures.
 
 ## Stress test
 

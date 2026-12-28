@@ -25,8 +25,10 @@ const section = (text, heading) => {
 /** Names in the first column of its tables: `a`, `b(x, y)` */
 const firstColumn = (text) => text.split("\n").filter((l) => l.startsWith("|")).flatMap((l) => [...l.split("|")[1].matchAll(/`([^`(]+)[^`]*`/g)].map((m) => m[1]));
 
+/** The address that GitHub gives a heading. */
+const slug = (h) => h.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
+
 test("docs: every link leads somewhere", () => {
-  const slug = (h) => h.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
   for (const f of DOCS) {
     for (const [, link] of read(f).matchAll(/\]\((?!https?:)([^)\s]+)\)/g)) {
       const [file, anchor] = link.split("#"), target = file ? path.join(path.dirname(f), file) : f;
@@ -34,7 +36,14 @@ test("docs: every link leads somewhere", () => {
       if (anchor) assert.ok(read(target).split("\n").some((l) => /^#+ /.test(l) && slug(l.replace(/^#+ /, "")) === anchor), f + ": no heading for " + link);
     }
   }
-  for (const f of fs.readdirSync(path.join(ROOT, "docs"))) if (f !== "README.md") assert.ok(read("docs/README.md").includes("(" + f + ")"), "docs/README.md does not list " + f);
+  for (const f of fs.readdirSync(path.join(ROOT, "docs"))) if (f.endsWith(".md") && f !== "README.md") assert.ok(read("docs/README.md").includes("(" + f + ")"), "docs/README.md does not list " + f);
+});
+
+test("docs: the app leads to the guide", () => {
+  const links = [...read("index.html").matchAll(/href="https:\/\/github\.com\/[^/"]+\/[^/"]+\/blob\/master\/([^"#]+)(?:#([^"]+))?"/g)];
+  assert.ok(links.some(([, file]) => file === "docs/USER-GUIDE.md"));
+  for (const [, file, anchor] of links) if (anchor) assert.ok(read(file).split("\n").some((l) => /^#+ /.test(l) && slug(l.replace(/^#+ /, "")) === anchor), file + "#" + anchor);
+  for (const f of DOCS) for (const [, src] of read(f).matchAll(/<img src="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(ROOT, path.dirname(f), src)), f + ": " + src);
 });
 
 test("docs: every folder and file at the top of the repository is explained", (t) => {

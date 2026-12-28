@@ -10,6 +10,7 @@ Read first, in `docs/`:
 | For | Read |
 |---|---|
 | Every change | `REQUIREMENTS.md`: what the user asked for, so that it is not undone. "Where it stands" in `HISTORY.md` |
+| How to add a setting, field, view, module or list | The recipes in `DEVELOPING.md` |
 | Finding the place | `CODE-MAP.md`, starting with its first table |
 | A field, a key, the format | `DATA-FORMAT.md` |
 | Planning, moving, sync | `LESSONS.md`, "Planning and state"; the reasons in `DECISIONS.md` |
@@ -31,7 +32,7 @@ Read first, in `docs/`:
    - colours only through the variables in `styles.css`, for both themes
 3. **Test.** `node --test`, plus `node --check frontend/app.js`. `app.js` has no unit tests, so try UI changes in a real browser at desktop and phone width (375px), light and dark, including a reload, and check for page errors. After a change to planning, run the stress test described in `docs/TESTING.md` with several seeds. If the private folder `../my-notes/` exists beside this repository, its README lists ready browser checks and the stress test; otherwise `docs/TESTING.md` explains how to write them. At most three browsers at once.
    - For a bug: repeat it with the reported steps and write a failing test before fixing it.
-4. **Docs, in the same commit.** `README.md` for users, `CLAUDE.md` for rules of the code, and in `docs/`: a row in `REQUIREMENTS.md` for a new wish with its test, in `CODE-MAP.md` for a public function, in `DATA-FORMAT.md` for a field or key, in `DECISIONS.md` for a choice; a section in `HISTORY.md` for a finished stage; a line in `LESSONS.md` for a mistake. `tests/docs.test.js` finds missing functions, fields, keys, folders and dead links, but not sentences that are no longer true.
-5. **Check what you commit.** The repo is public: no plan files, CSVs, room IDs, Firebase config or private links, and no real hours, city or habits of a person in examples, tests or docs.
-6. **After an approved push**, run `bash .claude/skills/planner-feature/check-live.sh`. It waits for GitHub Pages and compares every live file with the commit.
+4. **Docs, in the same commit.** `CLAUDE.md` for rules of the code, the feature list in `README.md` for a new feature, and in `docs/`: `USER-GUIDE.md` for everything a user sees, `DEVELOPING.md` for a new way of working, a row in `REQUIREMENTS.md` for a new wish with its test, in `CODE-MAP.md` for a public function, in `DATA-FORMAT.md` for a field or key, in `DECISIONS.md` for a choice; a section in `HISTORY.md` for a finished stage; a line in `LESSONS.md` for a mistake. `tests/docs.test.js` finds missing functions, fields, keys, folders and dead links, but not sentences that are no longer true.
+5. **Check what you commit.** The repo is public: no plan files, CSVs, room IDs, Firebase config or private links, and no real hours, city or habits of a person in examples, tests, docs or pictures. If a screen in `docs/images/` changed, make the pictures again from the example plan and look at each one.
+6. **Ask, then push** only `git push origin master`; one yes covers one push. **After it**, run `bash .claude/skills/planner-feature/check-live.sh`. It waits for GitHub Pages and compares every live file with the commit.
 7. **Tell the user what to do**: export the plan first, then reload every device before editing if the format changed. State what was not tested, such as a real iPhone or a real Firebase project.

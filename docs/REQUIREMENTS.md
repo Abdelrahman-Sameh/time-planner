@@ -13,6 +13,7 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Personal data never becomes public | [OPERATIONS](OPERATIONS.md#keep-the-private-files-safe) | Reading and scanning before each push |
 | Folders are clear and match the names of the repositories | [STRUCTURE](STRUCTURE.md) | `docs: every folder and file at the top of the repository` |
 | Everything is written down in Markdown, to be read again in later chats | [Index](README.md) | `docs: every link leads somewhere`, `docs: the code map lists exactly` |
+| How to use it and how to develop it are written down, step by step | [USER-GUIDE](USER-GUIDE.md), [DEVELOPING](DEVELOPING.md), **Settings → Help** | `docs: every link leads somewhere`, `docs: the app leads to the guide` |
 | Easy to use: any change, and the app does the rest | `inputsChanged()` | Browser |
 | Works on a computer and an iPhone, offline too | `sw.js`, `styles.css` | Browser at phone width; a real iPhone only by the user |
 | Can become a phone app later | No framework, relative paths | |

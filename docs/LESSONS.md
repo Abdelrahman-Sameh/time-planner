@@ -35,6 +35,7 @@ Other rules that paid off:
 - Change what the app planned freely; change what the user typed only after they agree.
 - Offer Undo for everything that removes or replans.
 
+- **A clock can be wrong.** A device whose clock runs behind gave a removal an older time than the entry it removed, so the entry came back. Give a change the time "now, but at least one more than what it changes".
 - **Test the random test.** Ours repeated itself after 10,466 numbers, because the generator multiplied numbers too large for JavaScript to hold exactly. Different seeds ran the same cases, and the counts looked impressive. `Math.imul` fixed it, and the next run found a bug. Print a few cases and look for repeats.
 
 ## Interface
@@ -85,5 +86,6 @@ Other rules that paid off:
 - Say what was not tested.
 - **A folder that is on GitHub has the name of its repository, and private files lie beside it, not inside.** Here the public repository was the project folder itself, and only a local ignore list kept private files out of it. A fresh clone would not have had that list.
 - Scripts should find the project from their own location. A fixed path in 14 of them stood in the way of tidying up.
+- **A guide and a reference are two documents.** The README grew with each feature until it was complete and hard to start with. Somebody new needs the first ten minutes and the daily routine; somebody who knows the app looks one thing up. Somebody who changes it needs the process and recipes.
 - Write down each wish of the user with the test that protects it. Otherwise a later change undoes it, and nobody notices until the user does.
 - A plan's finish date depends on when it is imported. Tell the user it can move by a few days.
