@@ -6,14 +6,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Time Planner" />
-  <meta name="theme-color" content="#182038" />
+  <meta name="theme-color" content="#12171c" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <!-- Other apps of the same account on github.io share this app's browser storage: load nothing else, send nowhere else. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com https://*.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com https://*.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <title>Time Planner</title>
+  <script src="frontend/theme.js"></script>
+  <link rel="preload" href="frontend/figtree.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="frontend/styles.css" />
 </head>
 <body>
@@ -22,64 +24,88 @@
   <symbol id="i-schedule" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
   <symbol id="i-routines" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.9L19 9M19 4.5V9h-4.500M19 12a7 7 0 0 1-12 4.900L5 15M5 19.500V15h4.500"/></symbol>
   <symbol id="i-planner" viewBox="0 0 24 24"><path d="M4.500 6.500l1.500 1.500 2.500-3M4.500 13l1.500 1.500 2.500-3M12 7h8M12 13.500h8M5 19.500h15"/></symbol>
-  <symbol id="i-data" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.600 1A3.600 3.600 0 0 1 17 18.500z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7.5h8.500M17 7.500h3M4 16.500h3M11.500 16.500H20"/><circle cx="14.750" cy="7.500" r="2.250"/><circle cx="9.250" cy="16.500" r="2.250"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.500 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.500l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="k-task" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM13.500 7.500l3 3"/></symbol>
+  <symbol id="k-video" viewBox="0 0 24 24"><path d="M8 5.500v13L18.500 12z"/></symbol>
+  <symbol id="k-audio" viewBox="0 0 24 24"><path d="M4.500 15v-3a7.500 7.500 0 0 1 15 0v3M4.500 14h3v5h-3zM16.500 14h3v5h-3z"/></symbol>
+  <symbol id="k-book" viewBox="0 0 24 24"><path d="M12 6.500c-2-1.500-4.500-2-7.500-2v13c3 0 5.500.5 7.500 2 2-1.500 4.500-2 7.500-2v-13c-3 0-5.500.5-7.500 2zM12 6.500v13"/></symbol>
+  <symbol id="k-document" viewBox="0 0 24 24"><path d="M7 3.500h7l4 4v13H7zM14 3.500v4h4M9.500 12h6M9.500 15.500h6"/></symbol>
+  <symbol id="k-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700.3l3-3a4 4 0 0 0-5.600-5.600l-1.200 1.100M14 10a4 4 0 0 0-5.700-.3l-3 3a4 4 0 0 0 5.600 5.600l1.200-1.100"/></symbol>
+  <symbol id="k-event" viewBox="0 0 24 24"><path d="M6.500 20.500v-16h11L15 8.500l2.500 4h-11"/></symbol>
+  <symbol id="k-routine" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.900L19 9M19 4.500V9h-4.500M19 12a7 7 0 0 1-12 4.900L5 15M5 19.500V15h4.500"/></symbol>
 </svg>
 
 <header class="topbar">
   <div class="topbar-inner">
     <h1><button id="planButton" class="plan-button" data-action="plans" title="Switch or manage plans"></button></h1>
+    <nav class="nav-tabs no-print" aria-label="Main">
+      <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
+      <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
+      <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
+      <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
+      <button data-tab="data"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+    </nav>
     <span id="syncPill" class="badge badge-info">On this device</span>
-    <button class="btn btn-sm no-print" id="themeBtn" data-action="theme" aria-label="Use light colours"></button>
+    <button class="icon-btn no-print" id="addBtn" data-action="add" aria-label="Add a task or event" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button class="icon-btn no-print" id="themeBtn" data-action="theme" aria-label="Use light colours"></button>
   </div>
 </header>
 
 <main class="container">
-  <nav class="nav-tabs no-print" aria-label="Main">
-    <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
-    <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
-    <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
-    <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
-    <button data-tab="data"><svg aria-hidden="true"><use href="#i-data"/></svg>Data</button>
-  </nav>
-
   <div id="banners" class="no-print"></div>
 
   <section id="tab-today" class="panel active">
-    <div class="adder no-print">
-      <form id="quickAdd" class="row">
-        <input type="text" id="quickInput" class="grow" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m #work" />
-        <button class="btn btn-primary">Add</button>
-      </form>
-      <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
-      <div class="row quick-actions">
-        <button class="btn btn-sm" data-action="newEvent">Add event</button>
-        <select id="interruptSelect" aria-label="Something came up"></select>
-        <select id="extraSelect" aria-label="I have extra time today"></select>
+    <div id="weekStrip" class="week-strip no-print" role="group" aria-label="Days of this week"></div>
+    <div id="todayTop"></div>
+    <div class="today">
+      <div class="adder no-print">
+        <form id="quickAdd">
+          <input type="text" id="quickInput" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m" />
+          <button class="btn btn-primary">Add</button>
+        </form>
+        <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
+        <div class="quick-actions">
+          <button class="btn btn-sm" data-action="newEvent">Add event</button>
+          <select id="interruptSelect" aria-label="Something came up"></select>
+          <select id="extraSelect" aria-label="I have extra time today"></select>
+        </div>
       </div>
-    </div>
-    <div id="todayContent"></div>
-    <div id="suggestions" class="card no-print" hidden></div>
-    <div id="overview" class="card" hidden>
-      <div id="goalNow" class="goal">
-        <div class="card-head"><h2 id="goalName"></h2><span id="goalInfo" class="muted"></span></div>
-        <div class="bar"><div id="goalBar"></div></div>
+      <div id="todayContent"></div>
+      <div class="side">
+        <div id="suggestions" class="card no-print" hidden></div>
+        <div id="overview" class="card" hidden>
+          <div id="goalNow" class="goal">
+            <h2 id="goalName"></h2>
+            <div class="bar"><div id="goalBar"></div></div>
+            <p id="goalInfo" class="muted"></p>
+          </div>
+          <h3>The whole plan</h3>
+          <div class="progress"><div class="bar"><div id="progressBar"></div></div><span id="progressLabel"></span></div>
+          <dl class="facts">
+            <div><dt>Sessions done</dt><dd id="statDone"></dd></div>
+            <div><dt>Next 7 days</dt><dd id="statWeek"></dd></div>
+            <div><dt>Left in total</dt><dd id="statLeft"></dd></div>
+            <div><dt>Last session</dt><dd id="statFinish"></dd></div>
+          </dl>
+        </div>
+        <div class="card">
+          <h2><label for="generalNotes">Notes</label></h2>
+          <textarea id="generalNotes" placeholder="Saved as you type"></textarea>
+        </div>
       </div>
-      <div class="stats">
-        <div><strong id="statDone"></strong><span>sessions done</span></div>
-        <div><strong id="statWeek"></strong><span>next 7 days</span></div>
-        <div><strong id="statLeft"></strong><span>left in total</span></div>
-        <div><strong id="statFinish"></strong><span>last session</span></div>
-      </div>
-      <div class="progress"><div class="bar"><div id="progressBar"></div></div><span id="progressLabel"></span></div>
-    </div>
-    <div class="card">
-      <h2><label for="generalNotes">Notes</label></h2>
-      <textarea id="generalNotes" placeholder="Saved as you type"></textarea>
     </div>
   </section>
 
   <section id="tab-schedule" class="panel">
-    <div class="row no-print">
+    <div class="cal-bar no-print">
       <div class="seg" role="group" aria-label="View">
         <button class="btn btn-sm" id="viewDay" data-action="viewDay">Day</button>
         <button class="btn btn-sm" id="viewWeek" data-action="viewWeek">Week</button>
@@ -88,15 +114,16 @@
       </div>
     </div>
     <div id="weekView">
-      <div class="row no-print">
-        <button class="btn btn-sm" data-action="calPrev" aria-label="Earlier">←</button>
-        <button class="btn btn-sm" data-action="calToday">Today</button>
-        <button class="btn btn-sm" data-action="calNext" aria-label="Later">→</button>
+      <div class="cal-bar no-print">
+        <button class="icon-btn" data-action="calPrev" aria-label="Earlier"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+        <button class="icon-btn" data-action="calNext" aria-label="Later"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
         <strong id="calTitle"></strong>
         <span id="calSummary" class="muted"></span>
+        <button class="btn btn-sm to-end" data-action="calToday">Today</button>
       </div>
       <div id="calendar"></div>
-      <p class="muted" id="calHelp">Drag a session to move it, or its lower edge to change its length (on a phone, press and hold first). Tap it to edit, or tap empty space to add. Everything not pinned or done rearranges around it.</p>
+      <p class="muted" id="calHelp">Drag a session to move it, or its lower edge to change its length (on a phone, press and hold first). Tap it to edit, or tap empty space to add. The rest of the plan flows around what you place.</p>
+      <button id="releaseAll" class="btn btn-sm no-print" data-action="releaseAll" hidden></button>
     </div>
     <div id="listView">
     <div class="row no-print">
@@ -159,7 +186,7 @@
     <div class="card">
       <div class="card-head"><h2>Categories</h2>
         <form id="categoryForm" class="row"><input type="text" id="categoryName" aria-label="New category" placeholder="New category" required /><button class="btn btn-sm">Add</button></form></div>
-      <p class="muted">Use any names you like. Each category gets its own colour, and tasks can also create one with <code>#name</code>.</p>
+      <p class="muted">Use any names you like. Each gets its own colour, for routines and single tasks; steps of a story have the colour of the story. Tasks can also create one with <code>#name</code>.</p>
       <div id="categoryEditor"></div>
     </div>
     </div>
@@ -214,6 +241,16 @@
   </section>
 
   <section id="tab-data" class="panel">
+    <div class="card">
+      <h2>Colours</h2>
+      <div class="seg" id="lookWays" role="group" aria-label="Light or dark">
+        <button class="btn" data-look="auto">Same as device</button>
+        <button class="btn" data-look="light">Light</button>
+        <button class="btn" data-look="dark">Dark</button>
+        <button class="btn" data-look="sun">Dark after sunset</button>
+      </div>
+      <p class="muted">“Dark after sunset” follows the sun at the city of your prayer times.</p>
+    </div>
     <div class="card">
       <h2>Calendar and backup</h2>
       <div class="row">
@@ -276,14 +313,14 @@
           <button class="btn" data-action="setupCode">Setup code for another device</button>
           <button class="btn" data-action="versions">Earlier versions of this plan</button>
         </div>
-        <label class="field" id="setupCodeBox" hidden><span>Paste this on the other device under Data → Sync → Setup code, then type your passcode there. Do not share it.</span><textarea id="setupCode" class="mono" readonly></textarea></label>
+        <label class="field" id="setupCodeBox" hidden><span>Paste this on the other device in Settings, under Sync between devices, Setup code. Then type your passcode there. Do not share it.</span><textarea id="setupCode" class="mono" readonly></textarea></label>
         <div class="row">
           <button class="btn" data-action="pushNow">Push now</button>
           <button class="btn" data-action="pullNow">Pull now</button>
           <button class="btn btn-danger" data-action="disconnect">Disconnect</button>
         </div>
       </div>
-      <div id="syncDiag" class="muted mono">Not connected. Your plan is saved on this device only.</div>
+      <div id="syncDiag" class="muted">Not connected. Your plan is saved on this device only.</div>
     </div>
   </section>
 </main>
@@ -293,7 +330,7 @@
   <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
   <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
   <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
-  <button data-tab="data"><svg aria-hidden="true"><use href="#i-data"/></svg>Data</button>
+  <button data-tab="data"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 </nav>
 
 <dialog id="dayDialog">
@@ -451,6 +488,7 @@
 
 <script src="frontend/prayer.js"></script>
 <script src="frontend/days.js"></script>
+<script src="frontend/sky.js"></script>
 <script src="frontend/routines.js"></script>
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>

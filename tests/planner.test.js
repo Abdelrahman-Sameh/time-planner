@@ -879,3 +879,19 @@ test("ics escapes text, folds lines and rolls over midnight", () => {
   assert.match(ics, /l1\\nl2/);
   assert.ok(ics.split("\r\n").every((l) => Buffer.byteLength(l) <= 75));
 });
+
+test("every story has a colour: its own when chosen, else the next one, and never the grey of events", () => {
+  const story = (id, over) => ({ id, title: id, ...over });
+  const s = S.normalize(stateWith({ stories: [story("a"), story("b", { color: 6 }), story("c", { color: 99 }), ...Array.from({ length: 6 }, (_, i) => story("s" + i))] }), MON);
+  assert.deepEqual(s.stories.map((x) => x.color), [0, 6, 7, 3, 4, 5, 6, 0, 1]);
+  assert.deepEqual(S.normalize(S.clone(s), MON).stories.map((x) => x.color), s.stories.map((x) => x.color)); // stays the same when read again
+});
+
+test("a moment of the day has the colour of the sky at that time", () => {
+  const Y = window.PlannerSky, set = { ...P.defaults(), on: true }, sun = P.sun(MON, set), noon = Math.round((sun.rise + sun.maghrib) / 2);
+  const bright = (at) => { const c = Y.colorAt(MON, set, at); return [1, 3, 5].reduce((sum, i) => sum + parseInt(c.slice(i, i + 2), 16), 0); };
+  assert.ok(bright(noon) > bright(sun.maghrib + 180) * 2, "noon is far brighter than the night");
+  assert.equal(Y.light(MON, set, noon).day, true);
+  assert.equal(Y.light(MON, set, sun.maghrib + 180).day, false);
+  assert.ok(Y.light(MON, set, noon).height > 0.95 && Y.light(MON, set, sun.rise).height < 0.05);
+});

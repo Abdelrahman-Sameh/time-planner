@@ -22,6 +22,18 @@ window.PlannerSky = (function () {
     return "linear-gradient(" + (angle || "90deg") + "," + list.map(function (s) { return s[1] + " " + Math.round((s[0] - lo) / (hi - lo) * 1000) / 10 + "%"; }).join(",") + ")";
   }
 
+  /** The colour of the sky at one minute of a date. */
+  function colorAt(iso, set, minute) {
+    var E = window.PlannerEngine, off = Math.floor(minute / 1440), m = minute - off * 1440, list = stops(E.addDays(iso, off), set);
+    var i = list.findIndex(function (s) { return s[0] > m; });
+    if (i < 1) return list[i === 0 ? 0 : list.length - 1][1];
+    var a = list[i - 1], b = list[i], part = (m - a[0]) / (b[0] - a[0]);
+    return "#" + [1, 3, 5].map(function (k) {
+      var x = parseInt(a[1].substr(k, 2), 16), y = parseInt(b[1].substr(k, 2), 16);
+      return ("0" + Math.round(x + (y - x) * part).toString(16)).slice(-2);
+    }).join("");
+  }
+
   /** Where the sun or the moon stands at a minute: { day: true for the sun, height: 0 at the horizon to 1 at the top }. */
   function light(iso, set, minute) {
     var E = window.PlannerEngine, off = Math.floor(minute / 1440), t = window.PlannerPrayer.sun(E.addDays(iso, off), set), m = minute - off * 1440;
@@ -30,5 +42,5 @@ window.PlannerSky = (function () {
     return { day: day, height: Math.sin(Math.PI * Math.min(1, Math.max(0, part))) };
   }
 
-  return { gradient: gradient, light: light, stops: stops };
+  return { gradient: gradient, colorAt: colorAt, light: light, stops: stops };
 })();

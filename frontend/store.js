@@ -307,10 +307,11 @@ window.PlannerStore = (function () {
     });
 
     var seen = {}, storyIds = {};
-    var stories = list(raw.stories).filter(function (s) { return str(s.id) && !storyIds["$" + s.id] && (storyIds["$" + s.id] = true); }).map(function (s) {
+    var stories = list(raw.stories).filter(function (s) { return str(s.id) && !storyIds["$" + s.id] && (storyIds["$" + s.id] = true); }).map(function (s, i) {
       return {
         id: str(s.id), title: str(s.title, "Untitled"), track: str(s.track).trim() || "General", note: str(s.note),
-        priority: priority(s.priority), due: isIso(s.due) ? s.due : "", from: isIso(s.from) ? s.from : ""
+        priority: priority(s.priority), due: isIso(s.due) ? s.due : "", from: isIso(s.from) ? s.from : "",
+        color: Math.round(num(s.color, i % 7, 0, 7)) // each its own; 7 is grey, which only the user picks
       };
     });
     var queue = list(raw.queue).map(function (q) {

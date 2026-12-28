@@ -1,18 +1,17 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
   var SYNC_CFG_KEY = "study_planner_firebase_v1";
-  var THEME_KEY = "study_planner_theme";
   var VIEW_KEY = "study_planner_view";
   var NOTIFY_KEY = "study_planner_notify";
   var DAY_NAMES = D.DAY_NAMES;
   var DAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var PRIORITIES = [["high", "High"], ["normal", "Normal"], ["low", "Low"]];
-  var COLORS = 8; // .c0 .. .c7 in styles.css
+  var COLORS = 8; // .c0 .. .c7 in styles.css; the last one is grey
 
   // --- Helpers ---
   function $(id) { return document.getElementById(id); }
@@ -33,6 +32,21 @@
     }
     return node;
   }
+  function svg(tag, props, child) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(props).forEach(function (k) { node.setAttribute(k, props[k]); });
+    if (child) node.append(child);
+    return node;
+  }
+  /** A <details> whose inside is built when it is opened: a plan has hundreds of days and tasks. */
+  function lazy(box, body) {
+    function build() { if (box.open && box.children.length < 2) box.append(body()); }
+    box.addEventListener("toggle", build);
+    build();
+    return box;
+  }
+  /** A symbol from the top of index.html. */
+  function icon(name) { return svg("svg", { class: "icon", "aria-hidden": "true" }, svg("use", { href: "#" + name })); }
   function field(label, input) { return el("label", { class: "field" }, el("span", {}, label), input); }
   function options(select, pairs, value) {
     pairs.forEach(function (p) { select.append(el("option", { value: p[0] }, p[1])); });
@@ -41,8 +55,12 @@
   }
   function todayISO() { return E.dateToIso(new Date()); }
   function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  /** "Mon, Dec 28", with the year when the date is far away. The formats are kept, because making one takes far longer than using it. */
+  var nearDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+  var farDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   function prettyDate(iso) {
-    return E.isoToDate(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    var date = E.isoToDate(iso);
+    return (Math.abs(date - Date.now()) > 183 * 864e5 ? farDate : nearDate).format(date);
   }
   function range(slot) { return E.fmtTime(slot.at) + "–" + E.fmtTime(slot.at + slot.dur); }
 
@@ -169,6 +187,11 @@
     var own = state.rules.categories.find(function (c) { return c.name === track; });
     return "c" + (own ? own.color : Math.max(0, names.indexOf(track)) % COLORS);
   }
+  /** The colour of a session: its story's, else its category's. Events stay grey, so that colour always means work. */
+  function colorOf(slot, names) {
+    var story = storyOf(taskOf(slot));
+    return story ? "c" + story.color : slot.itemId ? color(slot.track, names) : "c7";
+  }
   function taskOf(slot) { return state.queue.find(function (q) { return q.id === slot.itemId; }); }
   function storyOf(task) { return task && state.stories.find(function (s) { return s.id === task.storyId; }); }
   function findSlot(id) { return E.findSlot(state.schedule, id); }
@@ -176,26 +199,32 @@
   function timeCell(at, dur) {
     return el("div", { class: "slot-time", title: at < 0 ? "" : E.fmtTime(at) + "–" + E.fmtTime(at + dur) }, at < 0 ? "" : [el("strong", {}, E.fmtTime(at)), el("span", {}, E.fmtDuration(dur))]);
   }
+  /** As long as the session, within limits, and filled as far as it has run. */
+  function capsule(kind, mins, part) {
+    var c = el("span", { class: "capsule" }, icon("k-" + kind));
+    c.style.height = Math.round(Math.max(34, Math.min(120, mins * 0.66))) + "px";
+    if (part > 0) c.style.setProperty("--part", Math.round(part * 100) + "%");
+    return c;
+  }
+  function tick(done, title, fn) { return el("input", { type: "checkbox", class: "tick", checked: done, "aria-label": "Done: " + title, onchange: fn }); }
   function slotRow(day, slot, names) {
     var task = taskOf(slot), story = storyOf(task), kind = task && task.kind !== "task" && I.KINDS[task.kind];
     var today = todayISO(), now = nowMin(), at = slot.at + (day.date === E.addDays(today, -1) ? -1440 : 0), near = day.date === today || at !== slot.at;
     var current = near && !slot.done && at <= now && now < at + slot.dur, missed = !slot.done && slot.itemId && (near ? at + slot.dur <= now : day.date < today);
-    return el("div", { class: "slot-row " + color(slot.track, names) + (slot.done ? " done" : "") + (current ? " current" : "") },
-      el("input", { type: "checkbox", checked: slot.done, "aria-label": "Done: " + slot.title, onchange: function () {
-        setDone(slot, !slot.done); changed();
-      } }),
+    return el("div", { class: "slot-row " + colorOf(slot, names) + (slot.done ? " done" : "") + (current ? " current" : "") },
       timeCell(slot.at, slot.dur),
+      capsule(slot.itemId ? (task ? task.kind : "task") : "event", slot.dur, current ? (now - at) / slot.dur : 0),
       el("div", { class: "slot-main" },
-        el("div", { class: "slot-title" }, slot.title),
+        el("button", { class: "slot-open", title: "Change or move", onclick: function () { openSlot(slot.id); } }, slot.title),
         el("div", { class: "slot-meta" },
           missed && el("span", { class: "late" }, "Missed"),
           el("span", { class: "tag" }, story ? story.title : slot.track),
           kind && el("span", {}, kind.label),
-          slot.pinned && slot.itemId && !slot.done && el("span", { class: "tag plain" }, "Placed by you"),
+          slot.pinned && slot.itemId && !slot.done && el("span", {}, "Placed by you"),
           task && task.link && el("a", { href: task.link, target: "_blank", rel: "noopener noreferrer" }, "Open link"),
-          slot.note && el("span", {}, slot.note)),
+          slot.note && el("span", { class: "slot-note" }, slot.note)),
         slot.comment && el("div", { class: "slot-comment" }, slot.comment)),
-      el("button", { class: "btn btn-sm no-print", "aria-label": "Edit " + slot.title, onclick: function () { openSlot(slot.id); } }, "Edit"));
+      tick(slot.done, slot.title, function () { setDone(slot, !slot.done); changed(); }));
   }
 
   function speedFor(track) { return E.speedOf(A.rules(state), track); }
@@ -206,12 +235,14 @@
     touch(slot);
   }
   function finishSlot(id) {
-    undoable("Finished. Later work moves up", function () {
+    undoable("", function () {
       var f = findSlot(id), spent = nowMin() - f.slot.at;
       if (f.day.date === E.addDays(todayISO(), -1)) spent += 1440;
-      if (f.day.date >= E.addDays(todayISO(), -1) && spent >= 5 && spent < f.slot.dur) f.slot.dur = spent;
+      var early = f.day.date >= E.addDays(todayISO(), -1) && spent >= 5 && spent < f.slot.dur;
+      if (early) f.slot.dur = spent;
       setDone(f.slot, true);
       replan();
+      return early ? "Finished. Later work moves up" : "Finished";
     });
   }
   function postponeSlot(id) {
@@ -278,7 +309,10 @@
     $("slotPlace").hidden = !open; // an event always keeps its time
     $("slotPlaceText").textContent = f.slot.pinned ? "You put it here, so it keeps this time." : "The planner chose this time. It moves when the plan changes.";
     $("slotPin").textContent = f.slot.pinned ? "Let the planner decide" : "Keep it here";
-    $("slotFinish").hidden = f.slot.done;
+    var past = Math.round((E.isoToDate(today) - E.isoToDate(f.day.date)) / 864e5) * 1440 + nowMin() - f.slot.at; // minutes since it began
+    $("slotFinish").hidden = f.slot.done || !task && past < 0;
+    $("slotFinish").textContent = past < 0 ? "Already done" : past < f.slot.dur ? "Finished now" : "I did it";
+    $("slotRemove").textContent = task ? "Remove session" : "Delete event";
     $("slotPostpone").hidden = !open;
     $("slotRemove").hidden = open;
     fillSlotForm(f.slot.title, f.day.date, f.slot.at, f.slot.dur, f.slot.comment);
@@ -438,10 +472,10 @@
       });
     });
     var pct = total ? Math.round(done / total * 100) : 0;
-    $("statDone").textContent = done + "/" + total;
+    $("statDone").textContent = done + " of " + total;
     $("statWeek").textContent = E.fmtDuration(week);
     $("statLeft").textContent = E.fmtDuration(left);
-    $("statFinish").textContent = finish ? prettyDate(finish) : "—";
+    $("statFinish").textContent = finish ? prettyDate(finish) : "Done";
     $("progressLabel").textContent = pct + "%";
     $("progressBar").style.width = pct + "%";
     $("overview").hidden = !total;
@@ -457,6 +491,7 @@
     var p = goal && S.storyProgress(state, goal.id);
     $("goalNow").hidden = !p;
     if (p) {
+      $("goalNow").className = "goal c" + goal.color;
       $("goalName").textContent = goal.title;
       $("goalInfo").textContent = p.stepsDone + " of " + p.steps + " steps" + (p.finish ? ", finishes " + prettyDate(p.finish) : "");
       $("goalBar").style.width = (p.mins ? p.minsDone / p.mins * 100 : 0) + "%";
@@ -546,88 +581,130 @@
     box.replaceChildren.apply(box, out);
   }
 
+  function dayOf(date) { return state.schedule.find(function (d) { return d.date === date; }); }
+  var dayShown = ""; // the day on the Today tab; "" follows the clock
+  function showDay(date) { dayShown = date === todayISO() ? "" : date; renderToday(); }
+
   function renderToday() {
-    var box = $("todayContent"), today = todayISO(), now = nowMin(), names = trackNames();
-    function dayOf(date) { return state.schedule.find(function (d) { return d.date === date; }); }
-    if (!state.queue.length && !state.schedule.length && !state.rules.routines.length) {
-      box.replaceChildren(el("div", { class: "card" },
+    if (hidden("today")) return;
+    var today = todayISO(), now = nowMin(), names = trackNames(), sun = P.sun(today, state.rules.prayer);
+    var blank = !state.queue.length && !state.schedule.length && !state.rules.routines.length;
+    T.sun(sun.rise, sun.maghrib);
+    $("weekStrip").hidden = $("todayTop").hidden = blank;
+    if (blank) {
+      fill("todayContent", [el("div", { class: "card" },
         el("h2", {}, "Plan your time"),
         el("ol", { class: "steps" },
-          el("li", {}, "Type a task above, with how long it takes. It gets the next free time."),
+          el("li", {}, "Type a task, with how long it takes. It gets the next free time."),
           el("li", {}, "Type something that repeats, such as “Exercise 30m every day at 17:30”, or pick a set in Routines."),
           el("li", {}, "Set the days and hours you are free in Planner."),
-          el("li", {}, "Tick things off. What you miss moves ahead by itself."))));
+          el("li", {}, "Tick things off. What you miss moves ahead by itself.")))]);
       return;
     }
     // After midnight, last night's sessions are still the ones that count.
-    var date = today, last = E.addDays(today, -1), lastDay = dayOf(last), lastPlan = E.dayPlan(last, state.rules);
-    if (lastPlan.on && lastPlan.end - 1440 > now && lastDay && lastDay.slots.some(function (s) { return !s.done && s.at + s.dur > now + 1440; })) { date = last; now += 1440; }
-    var day = dayOf(date), routines = R.agenda(date, state.rules, today), slots = day ? day.slots : [];
+    var date = dayShown || today, last = E.addDays(today, -1), lastDay = dayOf(last), lastPlan = E.dayPlan(last, state.rules);
+    if (!dayShown && lastPlan.on && lastPlan.end - 1440 > now && lastDay && lastDay.slots.some(function (s) { return !s.done && s.at + s.dur > now + 1440; })) { date = last; now += 1440; }
+    else if (dayShown) now = date < today ? Infinity : -Infinity;
+    var live = !dayShown, day = dayOf(date), slots = day ? day.slots : [], routines = R.agenda(date, state.rules, live ? today : ""), label = E.dayPlan(date, state.rules).label;
     var timed = routines.filter(function (x) { return x.start >= 0; }), loose = routines.filter(function (x) { return x.start < 0; });
-    var cards = [];
+    var work = slots.filter(function (s) { return s.itemId; }), sum = function (list) { return list.reduce(function (a, s) { return a + s.dur; }, 0); }, done = sum(work.filter(function (s) { return s.done; }));
 
-    if (slots.length || routines.length) {
-      var rows = slots.map(function (s) { return { at: s.at, node: slotRow(day, s, names) }; })
-        .concat(timed.map(function (x) { return { at: x.start, node: routineRow(x, names) }; }))
-        .concat(E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) {
-          return { at: b.start, node: el("div", { class: "between" + (b.prayer ? " prayer" : "") + (b.end <= now ? " past" : "") }, el("strong", {}, E.fmtTime(b.start)), el("span", {}, b.name), el("span", {}, "until " + E.fmtTime(b.end))) };
-        }))
-        .sort(function (a, b) { return a.at - b.at; }).map(function (x) { return x.node; });
-      var work = slots.filter(function (s) { return s.itemId; }), sum = function (list) { return list.reduce(function (a, s) { return a + s.dur; }, 0); };
-      cards.push(el("div", { class: "card day" },
-        el("div", { class: "card-head" }, el("h2", {}, (date === today ? "Today, " : "Tonight, ") + prettyDate(date)),
-          work.length > 0 && el("span", { class: "muted" }, E.fmtDuration(sum(work.filter(function (s) { return s.done; }))) + " of " + E.fmtDuration(sum(work)) + " done")),
-        nowLine(date, now, slots, timed),
-        ribbon(date, now, slots, timed, names),
-        rows.length > 0 && el("div", { class: "slot-list" }, rows),
-        loose.length > 0 && [el("h3", {}, "Any time today"), el("div", { class: "slot-list" }, loose.map(function (x) { return routineRow(x, names); }))]));
+    renderWeekStrip(dayShown || today, names);
+    var name = date === today ? "Today" : live ? "Tonight" : date === last ? "Yesterday" : date === E.addDays(today, 1) ? "Tomorrow" : "";
+    fill("todayTop", [
+      el("div", { class: "day-title" }, el("h2", {}, (name && name + ", ") + E.isoToDate(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })), label && el("span", { class: "chip" }, label),
+        work.length > 0 && el("span", { class: "muted" }, live || done ? E.fmtDuration(done) + " of " + E.fmtDuration(sum(work)) + " done" : E.fmtDuration(sum(work)) + " planned")),
+      live && nowLine(date, now, slots, timed),
+      skyStrip(date, now, slots, timed, names)
+    ].filter(Boolean));
+
+    var rows = slots.map(function (s) { return { at: s.at, node: slotRow(day, s, names) }; })
+      .concat(timed.map(function (x) { return { at: x.start, node: routineRow(x, names) }; }))
+      .concat(E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, node: blockRow(date, b, now) }; }));
+    var busyNow = slots.concat(timed.map(function (x) { return { at: x.start, dur: x.end - x.start }; })).some(function (s) { return !s.done && s.at <= now && now < s.at + s.dur; });
+    if (live && !busyNow && rows.some(function (r) { return r.at > now; }) && rows.some(function (r) { return r.at <= now; })) rows.push({ at: now, node: el("div", { class: "now-mark" }, el("strong", {}, E.fmtTime(now)), el("i", {})) });
+    rows = rows.sort(function (a, b) { return a.at - b.at; }).map(function (x) { return x.node; });
+    var out = [];
+    if (!slots.length && !timed.length) {
+      var next = state.schedule.find(function (d) { return d.date > date && d.slots.some(function (s) { return !s.done; }); });
+      out.push(el("div", { class: "empty" }, el("p", {}, E.dayPlan(date, state.rules).on ? "Nothing is planned for this day." : "This is a day off."),
+        next && el("button", { class: "btn btn-sm", onclick: function () { showDay(next.date); } }, "Next work: " + prettyDate(next.date))));
     }
-    var next = !slots.length && state.schedule.find(function (d) { return d.date > today && d.slots.some(function (s) { return !s.done; }); });
-    if (next) {
-      cards.push(el("div", { class: "card" }, el("h2", {}, (routines.length ? "Next work: " : "Nothing today. Next up: ") + prettyDate(next.date)), busyPills(next.date, true),
-        el("div", { class: "slot-list" }, next.slots.map(function (s) { return slotRow(next, s, names); }))));
-    }
-    if (!cards.length) cards.push(el("div", { class: "card" }, el("h2", {}, "Nothing scheduled"), el("p", { class: "muted" }, "Add a task to plan more time.")));
-    box.replaceChildren.apply(box, cards);
+    if (rows.length) out.push(el("div", { class: "line" }, rows));
+    if (loose.length) out.push(el("h3", {}, live ? "Any time today" : "Any time"), el("div", { class: "line loose" }, loose.map(function (x) { return routineRow(x, names); })));
+    fill("todayContent", out);
   }
 
-  /** The day at a glance: prayers, routines, sessions and the current time on one line. The list below says the same in words. */
-  function ribbon(date, now, slots, timed, names) {
-    var items = E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, end: b.end, title: b.name, cls: b.prayer ? "rb-prayer" : "rb-busy" }; })
-      .concat(timed.map(function (x) { return { at: x.start, end: x.end, title: x.routine.title, cls: "rb-routine " + color(x.routine.track, names) + (x.done ? " done" : "") }; }))
-      .concat(slots.map(function (s) { return { at: s.at, end: s.at + s.dur, title: s.title, cls: "rb-slot " + color(s.track, names) + (s.done ? " done" : "") }; }));
+  /** The week around the shown day. The bars say how full each day is, and with what. */
+  function renderWeekStrip(date, names) {
+    var first = R.weekOf(date, state.rules.weekStart), today = todayISO(), days = [];
+    for (var i = 0; i < 7; i++) days.push(E.addDays(first, i));
+    var infos = days.map(function (d) { return dayInfo(d, names); }), most = Math.max.apply(null, infos.map(function (x) { return x.planned; }).concat(60));
+    function arrow(by, label, name) { return el("button", { class: "icon-btn", "aria-label": label, onclick: function () { showDay(E.addDays(date, by)); } }, icon(name)); }
+    fill("weekStrip", [arrow(-7, "A week earlier", "i-left")].concat(days.map(function (d, n) {
+      var x = infos[n];
+      return el("button", { class: "day-tab" + (d === date ? " on" : "") + (d === today ? " is-today" : "") + (x.off ? " off" : ""), "aria-pressed": String(d === date),
+        "aria-label": prettyDate(d) + ", " + (x.planned ? E.fmtDuration(x.planned) + " planned" : "nothing planned"), onclick: function () { showDay(d); } },
+        el("span", {}, DAY_NAMES[E.isoWeekday(d)]), el("strong", {}, String(+d.slice(8))), C.load(x, most));
+    }), arrow(7, "A week later", "i-right")));
+  }
+
+  /** A prayer or a busy time between the sessions. A prayer's dot has the colour of the sky at that time. */
+  function blockRow(date, b, now) {
+    var dot = el("i", {});
+    if (b.prayer) dot.style.setProperty("--sky", Y.colorAt(date, state.rules.prayer, b.start));
+    return el("div", { class: "between" + (b.prayer ? " prayer" : "") + (b.end <= now ? " past" : "") }, el("strong", {}, E.fmtTime(b.start)), dot, el("span", {}, el("b", {}, b.name), " until " + E.fmtTime(b.end)));
+  }
+
+  /** The day at a glance: the real sky of that date, with the sessions on the ground below it. The list says the same in words. */
+  function skyStrip(date, now, slots, timed, names) {
+    var set = state.rules.prayer;
+    var items = E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, end: b.end, title: b.name, cls: b.prayer ? "sky-prayer" : "sky-busy" }; })
+      .concat(timed.map(function (x) { return { at: x.start, end: x.end, title: x.routine.title, cls: "sky-routine " + color(x.routine.track, names) + (x.done ? " done" : "") }; }))
+      .concat(slots.map(function (s) { return { at: s.at, end: s.at + s.dur, title: s.title, cls: "sky-slot " + colorOf(s, names) + (s.done ? " done" : "") }; }));
     if (!items.length) return null;
     var lo = Math.floor(Math.min.apply(null, items.map(function (x) { return x.at; })) / 60) * 60, hi = Math.ceil(Math.max.apply(null, items.map(function (x) { return x.end; })) / 60) * 60;
     function put(node, at) { node.style.left = (at - lo) / (hi - lo) * 100 + "%"; return node; }
-    var bar = el("div", { class: "rb-bar" }, items.map(function (x) {
+
+    var air = el("div", { class: "sky-air" }), sun = P.sun(date, set), path = [];
+    air.style.backgroundImage = Y.gradient(date, set, lo, hi);
+    for (var m = sun.rise; m <= sun.maghrib; m += 15) path.push(((m - lo) / (hi - lo) * 100).toFixed(2) + " " + (100 - Y.light(date, set, m).height * 100).toFixed(1));
+    air.append(svg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, svg("path", { d: "M" + path.join("L"), "vector-effect": "non-scaling-stroke" })));
+    var box = el("div", { class: "sky" }, air, items.map(function (x) {
       var n = put(el("i", { class: x.cls, title: x.title + ", " + E.fmtTime(x.at) + "–" + E.fmtTime(x.end) }), x.at);
       n.style.width = (x.end - x.at) / (hi - lo) * 100 + "%";
       return n;
     }));
-    if (now >= lo && now <= hi) bar.append(put(el("b", {}), now));
+    if (now >= lo && now <= hi) {
+      var light = Y.light(date, set, now), mark = put(el("b", { class: light.day ? "sun" : "moon" }), now);
+      mark.style.setProperty("--height", light.height.toFixed(3));
+      box.append(put(el("u", {}), now), mark);
+    }
     var ticks = [], step = hi - lo > 720 ? 180 : 60 * Math.max(1, Math.ceil((hi - lo) / 480));
-    for (var t = Math.ceil(lo / step) * step; t <= hi - step / 3; t += step) ticks.push(put(el("span", {}, E.fmtTime(t)), t));
-    return el("div", { class: "ribbon", "aria-hidden": "true" }, bar, el("div", { class: "rb-ticks" }, ticks));
+    for (var t = Math.ceil(lo / step) * step; t <= hi - step / 3; t += step) if (t >= lo + step / 6) ticks.push(put(el("span", {}, E.fmtTime(t)), t));
+    return el("div", { class: "sky-box", "aria-hidden": "true" }, box, el("div", { class: "sky-ticks" }, ticks));
   }
 
   /** What to do right now, with the buttons that keep the day moving. */
   function nowLine(date, now, slots, timed) {
-    function button(label, fn, primary) { return el("button", { class: "btn btn-sm" + (primary ? " btn-primary" : ""), onclick: fn }, label); }
-    function line(text) { return el("div", { class: "now" }, el("p", { class: "now-line" }, text), el("div", { class: "row" }, [].slice.call(arguments, 1))); }
+    function button(label, fn, primary) { return el("button", { class: "btn" + (primary ? " btn-primary" : ""), onclick: fn }, label); }
+    function say(when, title, on) {
+      return el("div", { class: "now" + (on ? " on" : "") }, el("div", {}, el("p", { class: "now-when" }, when), el("p", { class: "now-line" }, title)), el("div", { class: "row" }, [].slice.call(arguments, 3)));
+    }
     var praying = E.prayerClash(date, now, 1, state.rules);
-    if (praying) return line("Now: " + praying.name + ", until " + E.fmtTime(praying.end));
+    if (praying) return say("Now until " + E.fmtTime(praying.end), praying.name, true);
     var s = slots.find(function (x) { return !x.done && x.at <= now && now < x.at + x.dur; });
-    if (s && taskOf(s)) return line("Now: " + s.title + ", until " + E.fmtTime(s.at + s.dur), button("Done", function () { finishSlot(s.id); }, true), button("15 more minutes", function () { moreTime(s.id, 15); }), button("Not today", function () { postponeSlot(s.id); }));
-    if (s) return line("Now: " + s.title + ", until " + E.fmtTime(s.at + s.dur));
+    if (s && taskOf(s)) return say("Now until " + E.fmtTime(s.at + s.dur), s.title, true, button("Done", function () { finishSlot(s.id); }, true), button("15 more minutes", function () { moreTime(s.id, 15); }), button("Not today", function () { postponeSlot(s.id); }));
+    if (s) return say("Now until " + E.fmtTime(s.at + s.dur), s.title, true);
     var r = timed.find(function (x) { return !x.done && x.start <= now && now < x.end; });
-    if (r) return line("Now: " + r.routine.title + ", until " + E.fmtTime(r.end), button("Done", function () { setRoutine(r.routine, r.date, 1); }, true), button("Skip today", function () { setRoutine(r.routine, r.date, -1); }));
+    if (r) return say("Now until " + E.fmtTime(r.end), r.routine.title, true, button("Done", function () { setRoutine(r.routine, r.date, 1); }, true), button("Skip today", function () { setRoutine(r.routine, r.date, -1); }));
     var next = slots.filter(function (x) { return !x.done && x.at > now; }).map(function (x) { return { title: x.title, at: x.at }; })
       .concat(timed.filter(function (x) { return !x.done && x.start > now; }).map(function (x) { return { title: x.routine.title, at: x.start }; }))
       .sort(function (a, b) { return a.at - b.at; })[0];
-    if (next) return line("Next: " + next.title + " at " + E.fmtTime(next.at));
+    if (next) return say("Next at " + E.fmtTime(next.at) + ", in " + E.fmtDuration(next.at - now), next.title);
     if (!slots.length || slots.some(function (x) { return !x.done && x.itemId; })) return null;
     var more = state.schedule.some(function (d) { return d.date > date && d.slots.some(function (x) { return x.itemId && !x.done; }); });
-    return line("All of today's sessions are done.", more && button("Do 30 more minutes", function () { extraTime(30); }));
+    return say("Finished", "All of today's sessions are done", false, more && button("Do 30 more minutes", function () { extraTime(30); }));
   }
 
   // --- Routines ---
@@ -646,20 +723,21 @@
   function routineRow(x, names) {
     var r = x.routine, streak = R.stats(r, todayISO(), state.rules, 30).streak;
     return el("div", { class: "slot-row routine-row " + color(r.track, names) + (x.done ? " done" : "") },
-      el("input", { type: "checkbox", checked: x.done, "aria-label": "Done: " + r.title, onchange: function () { setRoutine(r, x.date, x.done ? 0 : 1); } }),
-      timeCell(x.start, x.end - x.start),
+      timeCell(x.start, x.end - x.start), capsule("routine", x.start < 0 ? 0 : x.end - x.start),
       el("div", { class: "slot-main" },
-        el("div", { class: "slot-title" }, r.title),
+        el("button", { class: "slot-open", title: "Change or skip", onclick: function () { openRoutineDay(r.id, x.date); } }, r.title),
         el("div", { class: "slot-meta" },
           el("span", {}, "Routine"),
           x.late && el("span", { class: "late" }, "Since " + prettyDate(x.date)),
           streak > 1 && el("span", {}, streak + (r.repeat === "times" ? " weeks" : r.repeat === "month" ? " months" : "") + " in a row"),
           r.link && el("a", { href: r.link, target: "_blank", rel: "noopener noreferrer" }, "Open link"),
-          r.note && el("span", {}, r.note))),
-      !x.done && el("button", { class: "btn btn-sm no-print", "aria-label": "Skip " + r.title, onclick: function () { setRoutine(r, x.date, -1); } }, "Skip"));
+          r.note && el("span", { class: "slot-note" }, r.note))),
+      !x.done && el("button", { class: "btn btn-sm no-print", "aria-label": "Skip " + r.title, onclick: function () { setRoutine(r, x.date, -1); } }, "Skip"),
+      tick(x.done, r.title, function () { setRoutine(r, x.date, x.done ? 0 : 1); }));
   }
 
   function renderRoutines() {
+    if (hidden("routines")) return;
     var list = state.rules.routines, names = trackNames(), today = todayISO();
     var groups = [["Daily", function (r) { return r.repeat === "days" && r.days.length !== 1; }], ["Weekly", function (r) { return r.repeat === "times" || r.repeat === "days" && r.days.length === 1; }],
       ["Monthly and yearly", function (r) { return r.repeat === "month" || r.repeat === "year"; }]];
@@ -683,7 +761,7 @@
       s.total > 0 && el("span", {}, s.done + " of " + s.total + (r.repeat === "times" ? " in 4 weeks" : r.repeat === "month" ? " this year" : " in 30 days")),
       el("button", { class: "btn btn-sm", "aria-label": "Edit " + r.title, onclick: function () { openRoutine(r); } }, "Edit"),
       el("button", { class: "btn btn-sm", onclick: function () { undoable(r.paused ? "Routine resumed" : "Routine paused", function () { r.paused = !r.paused; inputsEdited(); }); } }, r.paused ? "Resume" : "Pause"),
-      el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + r.title, onclick: function () { undoable("Routine deleted", function () { state.rules.routines.splice(state.rules.routines.indexOf(r), 1); inputsEdited(); }); } }, "×"));
+      el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + r.title, onclick: function () { undoable("Routine deleted", function () { state.rules.routines.splice(state.rules.routines.indexOf(r), 1); inputsEdited(); }); } }, icon("i-x")));
   }
 
   var routineEdit = null; // { id, days } of the routine in the dialog; id "" for a new one
@@ -809,8 +887,8 @@
       first = R.weekOf(month + "01", state.rules.weekStart);
       for (i = 0; i % 7 || i < 7 || E.addDays(first, i).slice(0, 8) === month; i++) dates.push(E.addDays(first, i));
       $("calTitle").textContent = E.isoToDate(month + "01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
-      C.renderMonth($("calendar"), { dates: dates, month: month, today: today, dayLabel: function (d) { return DAY_NAMES[E.isoWeekday(d)]; }, info: dayInfo,
-        colorOf: function (s) { return color(s.track, names); }, onDay: function (d) { setView("day"); calStart = d; renderCalendar(); } });
+      C.renderMonth($("calendar"), { dates: dates, month: month, today: today, dayLabel: function (d) { return DAY_NAMES[E.isoWeekday(d)]; }, info: function (d) { return dayInfo(d, names); },
+        onDay: function (d) { setView("day"); calStart = d; renderCalendar(); } });
       calSummary(dates.filter(function (d) { return d.slice(0, 8) === month; }));
       return;
     }
@@ -821,15 +899,25 @@
     calSummary(dates);
     C.render($("calendar"), {
       dates: dates, rules: state.rules, today: today, nowMin: nowMin(), slotsOn: slotsOn,
-      colorOf: function (s) { return color(s.track, names); },
-      dayLabel: function (date) { return E.isoToDate(date).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }); },
+      colorOf: function (s) { return colorOf(s, names); },
+      sky: function (from, to) { return Y.gradient(dates[0], state.rules.prayer, from, to, "180deg"); }, skyAt: function (date, at) { return Y.colorAt(date, state.rules.prayer, at); },
       routineDone: function (id, date) { return R.status(state.rules.routines.find(function (r) { return r.id === id; }), date) === 1; },
       onMove: moveSlot, onOpen: openSlot, onCreate: newSlot, onRoutine: openRoutineDay
     });
   }
   /** One day in numbers, for the month view and the line above the calendar. */
-  function dayInfo(date) {
-    var o = { planned: 0, done: 0, events: [], due: [], routines: 0, routinesDone: 0, off: !E.dayPlan(date, state.rules).on };
+  /** The work of a day by subject, for the bars that show how full it is. */
+  function partsOf(slots, names) {
+    var parts = [];
+    slots.forEach(function (s) {
+      if (!s.itemId) return;
+      var cls = colorOf(s, names), same = parts.find(function (p) { return p.cls === cls && p.done === s.done; });
+      if (same) same.mins += s.dur; else parts.push({ cls: cls, done: s.done, mins: s.dur });
+    });
+    return parts;
+  }
+  function dayInfo(date, names) {
+    var plan = E.dayPlan(date, state.rules), o = { planned: 0, done: 0, parts: names ? partsOf(slotsOn(date), names) : [], events: [], due: [], routines: 0, routinesDone: 0, off: !plan.on, label: plan.label };
     slotsOn(date).forEach(function (s) {
       if (!s.itemId) { o.events.push(s.title); return; }
       o.planned += s.dur;
@@ -857,6 +945,10 @@
       renderCalendar();
     };
   }
+  /** Open work that the user has put somewhere. */
+  function placedByUser() {
+    return state.schedule.reduce(function (a, d) { return a.concat(d.slots.filter(function (s) { return s.itemId && !s.done && s.wish; })); }, []);
+  }
   function setView(v) {
     if (v !== view) calStart = "";
     view = v;
@@ -865,14 +957,17 @@
   }
 
   function renderSchedule() {
-    if (C.isDragging()) return;
+    if (hidden("schedule") || C.isDragging()) return;
     $("weekView").hidden = view === "list";
     $("listView").hidden = view !== "list";
     $("calHelp").hidden = view === "month";
+    var mine = placedByUser().length;
+    $("releaseAll").hidden = !mine;
+    $("releaseAll").textContent = mine === 1 ? "Let the planner decide about the session you placed" : "Let the planner decide about all " + mine + " sessions you placed";
     ["Day", "Week", "Month", "List"].forEach(function (v) { $("view" + v).classList.toggle("on", view === v.toLowerCase()); });
     if (view !== "list") return renderCalendar();
     var q = $("searchInput").value.trim().toLowerCase(), mode = $("filterMode").value, today = todayISO(), names = trackNames();
-    var cards = [];
+    var cards = [], month = "", most = Math.max.apply(null, state.schedule.map(function (d) { return d.slots.reduce(function (a, s) { return a + (s.itemId ? s.dur : 0); }, 0); }).concat(60));
     state.schedule.forEach(function (day) {
       var slots = day.slots.filter(function (s) {
         if (mode === "pending" && s.done || mode === "done" && !s.done) return false;
@@ -885,13 +980,17 @@
       var card = el("details", { class: "day-card" + (day.date === today ? " is-today" : "") + (done === day.slots.length ? " all-done" : ""),
         open: !!(openDays[day.date] || q), ontoggle: function () { openDays[day.date] = card.open; } },
         el("summary", { class: "day-head" },
-          el("strong", {}, prettyDate(day.date) + (day.date === today ? " (today)" : "")),
-          el("span", { class: "muted" }, done + "/" + day.slots.length + " done · " + E.fmtDuration(mins) + (label ? " · " + label : ""))),
-        el("div", { class: "day-body" },
-          busyPills(day.date),
-          el("div", { class: "slot-list" }, slots.map(function (s) { return slotRow(day, s, names); })),
-          day.date >= today && el("button", { class: "btn btn-sm no-print", onclick: function () { takeDayOff(day.date); } }, "Take this day off")));
-      cards.push(card);
+          el("strong", {}, day.date === today ? "Today, " + prettyDate(day.date) : prettyDate(day.date)),
+          C.load({ parts: partsOf(day.slots, names) }, most),
+          el("span", { class: "muted" }, label && el("em", {}, label), (done ? done + " of " + day.slots.length + " done, " : "") + E.fmtDuration(mins))));
+      if (month !== day.date.slice(0, 7)) {
+        month = day.date.slice(0, 7);
+        cards.push(el("h3", {}, E.isoToDate(day.date).toLocaleDateString(undefined, { month: "long", year: "numeric" })));
+      }
+      cards.push(lazy(card, function () {
+        return el("div", { class: "day-body" }, busyPills(day.date), el("div", {}, slots.map(function (s) { return slotRow(day, s, names); })),
+          day.date >= today && el("button", { class: "btn btn-sm no-print", onclick: function () { takeDayOff(day.date); } }, "Take this day off"));
+      }));
     });
     if (!cards.length) cards.push(el("p", { class: "muted" }, state.schedule.length ? "No sessions match." : "No sessions yet. Add a task on the Today tab."));
     $("scheduleList").replaceChildren.apply($("scheduleList"), cards);
@@ -938,7 +1037,7 @@
   function removeButton(list, obj, what) {
     return el("button", { class: "btn btn-sm btn-danger", "aria-label": "Remove " + what, onclick: function () {
       undoable(what + " removed", function () { list.splice(list.indexOf(obj), 1); inputsEdited(); });
-    } }, "×");
+    } }, icon("i-x"));
   }
   function fill(id, nodes) { var box = $(id); box.replaceChildren.apply(box, nodes); }
 
@@ -951,6 +1050,7 @@
   }
 
   function renderPlanner() {
+    if (hidden("planner")) return;
     var r = state.rules;
     fill("planFields", [
       field("Plan name", bound(r, "name", "text", "Plan name", { required: true, after: renderTitle })),
@@ -981,7 +1081,6 @@
     renderTasks(done);
     renderAdapt();
     renderCategories();
-    $("calAlertMin").value = r.alertMin;
   }
 
   // --- Hours: the usual week, special times of the year, and single days (see days.js) ---
@@ -1158,10 +1257,10 @@
         x.shift = shift;
         inputsChanged(true);
       } });
-      return el("div", { class: "edit-row prayer-row" }, el("strong", {}, n[1]), input,
-        el("span", {}, date === today ? "today" : prettyDate(date)),
-        el("span", {}, "free from"), bound(x, "before", "text", n[1] + " minutes before", { duration: true, class: "w-dur", after: function () { x.before = Math.min(120, x.before); } }),
-        el("span", {}, "before, until"), bound(x, "dur", "text", n[1] + " length", { duration: true, class: "w-dur", after: function () { x.dur = Math.min(240, Math.max(5, x.dur)); } }), el("span", {}, "after"),
+      return el("div", { class: "edit-row prayer-row" }, el("strong", {}, n[1]),
+        el("div", { class: "hours" }, input, el("span", {}, date === today ? "today" : prettyDate(date))),
+        el("div", { class: "hours" }, el("span", {}, "free"), bound(x, "before", "text", n[1] + " minutes before", { duration: true, class: "w-dur", after: function () { x.before = Math.min(120, x.before); } }),
+          el("span", {}, "before and"), bound(x, "dur", "text", n[1] + " length", { duration: true, class: "w-dur", after: function () { x.dur = Math.min(240, Math.max(5, x.dur)); } }), el("span", {}, "after")),
         x.shift !== 0 && el("button", { class: "btn btn-sm", onclick: function () { x.shift = 0; inputsChanged(true); } }, "Undo correction (" + (x.shift > 0 ? "+" : "−") + Math.abs(x.shift) + " min)"));
     }));
   }
@@ -1192,8 +1291,9 @@
       cat.setAttribute("list", "trackList");
     }
     var more = el("details", { class: "task-more", open: !!openTasks[item.id], ontoggle: function () { openTasks[item.id] = more.open; } },
-      el("summary", {}, ["More", item.priority !== "normal" && item.priority + " priority", item.due && "due " + prettyDate(item.due), item.from && "from " + prettyDate(item.from)].filter(Boolean).join(" · ")),
-      el("div", { class: "grid" },
+      el("summary", {}, ["More", item.priority !== "normal" && item.priority + " priority", item.due && "due " + prettyDate(item.due), item.from && "from " + prettyDate(item.from)].filter(Boolean).join(", ")));
+    lazy(more, function () {
+      return el("div", {}, el("div", { class: "grid" },
         field("Priority", boundSelect(item, "priority", PRIORITIES, "Priority")),
         field("Due", bound(item, "due", "date", "Due date", { optional: true })),
         field("Not before", bound(item, "from", "date", "Not before", { optional: true })),
@@ -1208,10 +1308,11 @@
           item.storyId = "";
           inputsChanged(true);
         } }, "Take out of story")));
+    });
     return el("div", { class: "edit-row task-row" },
       el("div", { class: "order" },
-        el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: moveTo(i - 1) }, "↑"),
-        el("button", { class: "btn btn-sm", disabled: i === last, "aria-label": "Move down", onclick: moveTo(i + 1) }, "↓")),
+        el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: moveTo(i - 1) }, icon("i-up")),
+        el("button", { class: "btn btn-sm", disabled: i === last, "aria-label": "Move down", onclick: moveTo(i + 1) }, icon("i-down"))),
       bound(item, "title", "text", "Task", { required: true, class: "grow" }), cat,
       bound(item, "min1x", "text", "Estimate", { duration: true, class: "w-dur", after: function () { item.min1x = Math.max(5, item.min1x); } }),
       el("span", { class: "muted w-pct" }, Math.min(100, Math.round((done[item.id] || 0) / item.min1x * 100)) + "%"),
@@ -1220,20 +1321,20 @@
 
   // --- Stories ---
   function renderStories(done) {
-    var names = trackNames();
-    fill("storyList", state.stories.map(function (s) { return el("option", { value: s.title }); }));
     fill("storyEditor", state.stories.length ? state.stories.map(function (story) {
       var p = S.storyProgress(state, story.id), pct = p.mins ? Math.round(p.minsDone / p.mins * 100) : 0;
       var steps = state.queue.filter(function (q) { return q.storyId === story.id; });
       var bar = el("div", {});
       bar.style.width = pct + "%";
       var add = el("input", { type: "text", class: "grow", "aria-label": "Add a step to " + story.title, placeholder: "Add a step, e.g. Test everything 3h" });
-      var box = el("details", { class: "story " + color(story.track, names), open: !!openStories[story.id], ontoggle: function () { openStories[story.id] = box.open; } },
+      var box = el("details", { class: "story c" + story.color, open: !!openStories[story.id], ontoggle: function () { openStories[story.id] = box.open; } },
         el("summary", {},
           el("div", { class: "story-head" }, el("strong", {}, story.title),
             el("span", { class: "muted" }, [p.stepsDone + " of " + p.steps + " steps", p.mins > p.minsDone && E.fmtDuration(p.mins - p.minsDone) + " left", p.finish ? "finishes " + prettyDate(p.finish) + (story.due ? ", due " + prettyDate(story.due) : "") : story.due && "due " + prettyDate(story.due)].filter(Boolean).map(function (t) { return el("span", {}, t); }))),
-          el("div", { class: "bar" }, bar)),
-        el("div", { class: "story-body" },
+          el("div", { class: "bar" }, bar)));
+      box.dataset.story = story.id;
+      return lazy(box, function () {
+        return el("div", { class: "story-body" },
           story.note && el("p", { class: "story-note" }, story.note),
           steps.map(function (q) { return taskRow(q, steps, done); }),
           el("form", { class: "row", onsubmit: function (e) {
@@ -1246,6 +1347,7 @@
             if (again) again.focus();
           } }, add, el("button", { class: "btn btn-sm" }, "Add step")),
           el("div", { class: "row" },
+            swatches("Colour of " + story.title, story.color, function (i) { story.color = i; changed(); }),
             el("button", { class: "btn btn-sm", onclick: function () { openStory(story); } }, "Edit story"),
             el("button", { class: "btn btn-sm btn-danger", onclick: function () {
               undoable("Story and its steps deleted", function () {
@@ -1253,9 +1355,8 @@
                 state.queue = state.queue.filter(function (q) { return q.storyId !== story.id; });
                 inputsEdited();
               });
-            } }, "Delete story"))));
-      box.dataset.story = story.id;
-      return box;
+            } }, "Delete story")));
+      });
     }) : [el("p", { class: "muted" }, "No stories yet.")]);
   }
 
@@ -1317,7 +1418,7 @@
     if (taskId && !steps.length) { e.preventDefault(); return toast("Add at least one step"); }
     undoable("Story saved", function () {
       var story = state.stories.find(function (s) { return s.id === id; });
-      if (!story) state.stories.push(story = { id: id });
+      if (!story) state.stories.push(story = { id: id, color: state.stories.length % (COLORS - 1) });
       Object.assign(story, values);
       state.queue.forEach(function (q) { if (q.storyId === id) q.track = values.track; });
       var at = state.queue.length, task = taskId && state.queue.find(function (q) { return q.id === taskId; });
@@ -1345,9 +1446,14 @@
     renderPlanner();
   });
 
+  /** The names that fields for categories and stories suggest, also in dialogs. */
+  function renderLists() {
+    fill("trackList", trackNames().map(function (t) { return el("option", { value: t }); }));
+    fill("storyList", state.stories.map(function (s) { return el("option", { value: s.title }); }));
+  }
   function renderCategories() {
     var names = trackNames();
-    fill("trackList", names.map(function (t) { return el("option", { value: t }); }));
+    renderLists();
     fill("categoryEditor", names.length ? names.map(function (name) {
       var mine = state.queue.filter(function (q) { return q.track === name; });
       var input = el("input", { type: "text", value: name, "aria-label": "Category name", onchange: function () {
@@ -1361,9 +1467,10 @@
         });
         renderPlanner();
       } });
-      var current = color(name, names), swatches = [];
-      for (var i = 0; i < COLORS; i++) swatches.push(swatch(name, i, current === "c" + i));
-      return el("div", { class: "edit-row" }, input, el("div", { class: "row", style: "margin:0" }, swatches),
+      return el("div", { class: "edit-row" }, input, swatches("Colour of " + name, +color(name, names).slice(1), function (i) {
+        state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== name; }).concat({ name: name, color: i });
+        changed();
+      }),
         el("span", {}, mine.length + (mine.length === 1 ? " task, " : " tasks, ") + E.fmtDuration(mine.reduce(function (a, q) { return a + q.min1x; }, 0))),
         el("button", { class: "btn btn-sm btn-danger", title: "Deletes the category with its tasks and stories. Finished sessions and routines stay.", onclick: function () {
           undoable("Deleted " + name + (mine.length ? " and its tasks" : ""), function () {
@@ -1376,11 +1483,12 @@
         } }, "Delete"));
     }) : [el("p", { class: "muted" }, "No categories yet.")]);
   }
-  function swatch(name, i, on) {
-    return el("button", { class: "swatch c" + i + (on ? " on" : ""), "aria-label": "Colour " + (i + 1) + " for " + name, "aria-pressed": String(on), onclick: function () {
-      state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== name; }).concat({ name: name, color: i });
-      changed();
-    } });
+  function swatches(label, current, pick) {
+    var list = [];
+    for (var i = 0; i < COLORS; i++) (function (i) {
+      list.push(el("button", { type: "button", class: "swatch c" + i + (i === current ? " on" : ""), "aria-label": "Colour " + (i + 1), "aria-pressed": String(i === current), onclick: function () { pick(i); } }));
+    })(i);
+    return el("div", { class: "swatches", role: "group", "aria-label": label }, list);
   }
 
   // --- Importing many tasks, with a preview ---
@@ -1446,7 +1554,7 @@
     undoable("Added " + list.length + (list.length === 1 ? " task" : " tasks"), function () {
       var story = storyName && state.stories.find(function (s) { return s.title === storyName; });
       if (storyName && !story) {
-        story = { id: S.uid("y"), title: storyName, track: track || list[0].track, note: "", priority: "normal", from: "", due: "" };
+        story = { id: S.uid("y"), title: storyName, track: track || list[0].track, note: "", priority: "normal", from: "", due: "", color: state.stories.length % (COLORS - 1) };
         state.stories.push(story);
       }
       list.forEach(function (t) { state.queue.push(S.newTask({ storyId: story ? story.id : "", track: story ? story.track : track || t.track, title: t.title, kind: t.kind, min1x: t.min1x, note: t.note, link: t.link, priority: t.priority, due: t.due, from: t.from })); });
@@ -1475,7 +1583,7 @@
   });
 
   function renderTitle() {
-    document.title = state.rules.name + " · Time Planner";
+    document.title = state.rules.name + " - Time Planner";
     $("planButton").textContent = state.rules.name;
   }
 
@@ -1614,6 +1722,9 @@
       fn();
     }, 0);
   });
+  // Only the tab on the screen is drawn. The others are drawn when they are opened, if something changed since.
+  var stale = {};
+  function hidden(name) { return stale[name] = !$("tab-" + name).classList.contains("active"); }
   function renderAll() {
     var focus = document.activeElement;
     renderTitle();
@@ -1624,12 +1735,16 @@
     renderRoutines();
     renderSuggestions();
     if (!typing()) renderPlanner();
+    renderLists();
+    $("calAlertMin").value = state.rules.alertMin;
     if (focus !== $("generalNotes")) $("generalNotes").value = state.notes;
   }
 
   // --- Actions ---
   function switchTab(name) {
     document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("active", p.id === "tab-" + name); });
+    if (name === "today" && dayShown) { dayShown = ""; stale.today = true; }
+    if (stale[name]) ({ today: renderToday, schedule: renderSchedule, routines: renderRoutines, planner: renderPlanner })[name]();
     document.querySelectorAll("[data-tab]").forEach(function (b) {
       b.classList.toggle("active", b.dataset.tab === name);
       if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -1653,13 +1768,33 @@
     inputsChanged(true);
   }
 
+  /** On a phone the fields for adding are behind the "+" of the top bar; in wide windows they are always there. */
+  function adding(on) {
+    $("tab-today").classList.toggle("adding", on);
+    $("addBtn").setAttribute("aria-expanded", String(on));
+    if (on) { window.scrollTo(0, 0); $("quickInput").focus(); }
+  }
+  function setTheme(choice) { T.set(choice); showTheme(); }
+  function showTheme() {
+    var light = T.apply(), choice = T.choice();
+    $("themeBtn").setAttribute("aria-label", light ? "Use dark colours" : "Use light colours");
+    $("themeBtn").replaceChildren(icon(light ? "i-moon" : "i-sun"));
+    document.querySelectorAll("[data-look]").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.look === choice);
+      b.setAttribute("aria-pressed", String(b.dataset.look === choice));
+      b.onclick = function () { setTheme(b.dataset.look); };
+    });
+  }
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", showTheme);
+
   var actions = {
-    theme: function () {
-      var light = document.body.classList.toggle("light");
-      $("themeBtn").setAttribute("aria-label", light ? "Use dark colours" : "Use light colours");
-      document.querySelector("meta[name=theme-color]").content = light ? "#ffffff" : "#182038";
-      try { localStorage.setItem(THEME_KEY, light ? "light" : "dark"); } catch (e) {}
+    add: function () {
+      var on = !$("tab-today").classList.contains("adding") || !$("tab-today").classList.contains("active");
+      if (!$("tab-today").classList.contains("active")) switchTab("today");
+      adding(on);
     },
+    theme: function () { setTheme(T.apply() ? "dark" : "light"); },
+    releaseAll: function () { undoable("The planner decides about every session again", function () { placedByUser().forEach(E.release); inputsEdited(); }); },
     replan: function () { doReplan(); switchTab("schedule"); },
     viewDay: function () { setView("day"); },
     viewWeek: function () { setView("week"); },
@@ -1722,13 +1857,13 @@
     undoable("Added “" + item.title + "” (" + E.fmtDuration(item.min1x) + ")", function () { state.queue.push(item); replan(); });
     $("quickInput").value = "";
   });
-  options($("interruptSelect"), [["", phone() ? "Interruption…" : "Something came up…"], ["15", "Busy for 15 minutes"], ["30", "Busy for 30 minutes"], ["60", "Busy for 1 hour"], ["120", "Busy for 2 hours"], ["rest", "Busy for the rest of today"]], "");
+  options($("interruptSelect"), [["", "Interruption…"], ["15", "Busy for 15 minutes"], ["30", "Busy for 30 minutes"], ["60", "Busy for 1 hour"], ["120", "Busy for 2 hours"], ["rest", "Busy for the rest of today"]], "");
   $("interruptSelect").addEventListener("change", function () {
     var v = this.value;
     this.value = "";
     if (v) interrupt(v === "rest" ? v : +v);
   });
-  options($("extraSelect"), [["", phone() ? "Extra time…" : "I have extra time…"], ["30", "30 more minutes today"], ["60", "1 more hour today"], ["120", "2 more hours today"]], "");
+  options($("extraSelect"), [["", "Extra time…"], ["30", "30 more minutes today"], ["60", "1 more hour today"], ["120", "2 more hours today"]], "");
   $("extraSelect").addEventListener("change", function () {
     var v = +this.value;
     this.value = "";
@@ -2183,7 +2318,7 @@
         .map(function (x) { return { id: x.routine.id, title: x.routine.title, track: "Routine", at: x.start, dur: x.routine.dur }; });
       (day ? day.slots : []).concat(routines).forEach(function (s) {
         if (s.done || s.at <= lastTick || s.at > now) return;
-        var body = { body: range(s) + " · " + s.track, icon: "icon.svg", tag: s.id };
+        var body = { body: range(s) + ", " + s.track, icon: "icon.svg", tag: s.id };
         navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(s.title, body); }).catch(function () {});
       });
     }
@@ -2192,6 +2327,7 @@
 
   // Keep "now", missed sessions and the date current while the app stays open.
   setInterval(function () {
+    showTheme(); // "dark after sunset" follows the clock
     notifyStarts();
     newDay();
     renderBanners();
@@ -2201,8 +2337,8 @@
   window.matchMedia("(max-width: 640px)").addEventListener("change", function () { calStart = ""; renderSchedule(); });
 
   // --- Start ---
+  showTheme();
   try {
-    if (localStorage.getItem(THEME_KEY) === "light") actions.theme();
     if (["day", "month", "list"].indexOf(localStorage.getItem(VIEW_KEY)) !== -1) view = localStorage.getItem(VIEW_KEY);
     $("notifyToggle").checked = notifyOn();
     var saved = JSON.parse(localStorage.getItem(SYNC_CFG_KEY));

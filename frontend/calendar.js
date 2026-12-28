@@ -1,4 +1,4 @@
-/* Week calendar: drag to move, drag the lower edge to resize, tap to open, tap empty space to add.
+/* Day, week and month: drag to move, drag the lower edge to resize, tap to open, tap empty space to add.
  * Knows nothing about storage; every change is reported through callbacks. */
 window.PlannerCalendar = (function () {
   var E = window.PlannerEngine;
@@ -30,7 +30,7 @@ window.PlannerCalendar = (function () {
   }
 
   /**
-   * o: { dates, rules, today, nowMin, slotsOn(date), colorOf(slot), dayLabel(date),
+   * o: { dates, rules, today, nowMin, slotsOn(date), colorOf(slot), sky(from, to), skyAt(date, minute),
    *      routineDone(id, date), onMove(id, date, at, dur), onOpen(id), onCreate(date, at), onRoutine(id, date) }
    */
   function render(box, o) {
@@ -40,17 +40,32 @@ window.PlannerCalendar = (function () {
     hours.append(div("cal-head"));
     var scale = div("cal-scale");
     scale.style.height = height + "px";
+    scale.style.setProperty("--sky", o.sky(r.lo, r.hi)); // night, dawn, day and sunset beside the hours
+    var clockAt = o.dates.indexOf(o.today) !== -1 && o.nowMin >= r.lo && o.nowMin <= r.hi ? o.nowMin : -1;
     for (var h = r.lo; h <= r.hi; h += 60) {
-      var tick = div("cal-tick", E.fmtTime(h));
+      if (clockAt >= 0 && Math.abs(h - clockAt) * PX < (h === r.lo ? 28 : 19)) continue; // the clock stands there
+      var tick = div("cal-tick" + (h === r.lo ? " first" : h === r.hi ? " last" : ""), E.fmtTime(h));
       tick.style.top = (h - r.lo) * PX + "px";
       scale.append(tick);
+    }
+    if (clockAt >= 0) {
+      var clock = div("cal-clock", E.fmtTime(clockAt));
+      clock.style.top = (clockAt - r.lo) * PX + "px";
+      scale.append(clock);
     }
     hours.append(scale);
     root.append(hours);
 
-    var columns = o.dates.map(function (date) {
+    var columns = o.dates.map(function (date, i) {
       var wrap = div("cal-day" + (date === o.today ? " is-today" : ""));
-      wrap.append(div("cal-head", o.dayLabel(date)));
+      var plan = E.dayPlan(date, o.rules), head = div("cal-head");
+      head.append(div("cal-dow", window.PlannerDays.DAY_NAMES[E.isoWeekday(date)]), div("cal-num", String(+date.slice(8))));
+      if (plan.label) { // written once where it begins; the other days are only tinted
+        head.classList.add("special");
+        head.title = plan.label;
+        if (!i || E.dayPlan(o.dates[i - 1], o.rules).label !== plan.label) head.append(div("cal-label", plan.label));
+      }
+      wrap.append(head);
       var col = div("cal-col");
       col.style.height = height + "px";
       col.style.backgroundSize = "100% " + 60 * PX + "px";
@@ -66,11 +81,11 @@ window.PlannerCalendar = (function () {
         col.append(s);
         return s;
       }
-      var plan = E.dayPlan(date, o.rules);
       if (!plan.on) strip("cal-off", r.lo, r.hi);
       else { strip("cal-off", r.lo, plan.start); strip("cal-off", plan.end, r.hi); }
       E.blocksFor(date, o.rules).forEach(function (b) {
         var node = strip("cal-busy" + (b.prayer ? " cal-prayer" : b.routine ? " cal-routine" + (o.routineDone(b.routine, b.date) ? " done" : "") : ""), b.start, b.end, b.name);
+        if (node && b.prayer) node.style.setProperty("--sky", o.skyAt(date, b.start));
         if (!node || !b.routine) return;
         node.tabIndex = 0;
         node.setAttribute("role", "button");
@@ -90,7 +105,7 @@ window.PlannerCalendar = (function () {
         node.tabIndex = 0;
         node.setAttribute("role", "button");
         node.setAttribute("aria-label", s.title + ", " + E.fmtTime(s.at) + ", " + E.fmtDuration(s.dur) + ". Open to edit");
-        node.title = s.title + "\n" + E.fmtTime(s.at) + "–" + E.fmtTime(s.at + s.dur);
+        node.title = s.title + "\n" + E.fmtTime(s.at) + "–" + E.fmtTime(s.at + s.dur) + (s.pinned && s.itemId && !s.done ? "\nPlaced by you" : "");
         var tall = Math.max(16, s.dur * PX - 1);
         node.style.top = Math.min((s.at - r.lo) * PX, height - tall) + "px"; // a short last session stays inside the day
         node.style.height = tall + "px";
@@ -121,9 +136,20 @@ window.PlannerCalendar = (function () {
     box.replaceChildren(root);
   }
 
+  /** How full a day is: one piece per subject, as long as its time. What is done is solid. */
+  function load(x, most) {
+    var bar = div("load");
+    x.parts.forEach(function (p) {
+      var part = div("load-part " + p.cls + (p.done ? " done" : ""));
+      part.style.width = p.mins / most * 100 + "%";
+      bar.append(part);
+    });
+    return bar;
+  }
+
   /**
    * A month as a grid. o: { dates, month "YYYY-MM-", today, dayLabel(date), info(date), onDay(date) }
-   * info: { planned, done, events, due, routines, routinesDone, off }
+   * info: { planned, done, parts, events, due, routines, routinesDone, off, label }
    */
   function renderMonth(box, o) {
     var root = div("month");
@@ -133,13 +159,11 @@ window.PlannerCalendar = (function () {
       var x = infos[i], cell = document.createElement("button");
       cell.className = "month-day" + (date === o.today ? " is-today" : "") + (date.slice(0, 8) !== o.month ? " other" : "") + (x.off ? " off" : "");
       cell.append(div("month-num", String(+date.slice(8))));
-      if (x.planned) {
-        var bar = div("month-bar"), done = div("month-done");
-        bar.style.width = Math.max(12, x.planned / most * 100) + "%";
-        done.style.width = x.done / x.planned * 100 + "%";
-        bar.append(done);
-        cell.append(bar, div("month-text", E.fmtDuration(x.planned)));
+      if (x.label) {
+        cell.classList.add("special");
+        if (i % 7 === 0 || infos[i - 1].label !== x.label) cell.append(div("month-label", x.label));
       }
+      if (x.planned) cell.append(load(x, most), div("month-text", E.fmtDuration(x.planned)));
       if (x.routines && date <= o.today) cell.append(div("month-text", x.routinesDone + "/" + x.routines + " routines"));
       x.due.slice(0, 1).forEach(function (t) { cell.append(div("month-tag due", "Due: " + t)); });
       x.events.slice(0, 2).forEach(function (t) { cell.append(div("month-tag", t)); });
@@ -217,5 +241,5 @@ window.PlannerCalendar = (function () {
     window.addEventListener("pointercancel", cancel);
   }
 
-  return { render: render, renderMonth: renderMonth, isDragging: function () { return !!drag; } };
+  return { render: render, renderMonth: renderMonth, load: load, isDragging: function () { return !!drag; } };
 })();
