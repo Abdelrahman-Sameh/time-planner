@@ -1,4 +1,4 @@
-/* What belongs to the person and not to one plan: settings, routines, events and finished sessions.
+/* What belongs to the person and not to one plan: settings, routines, habits, events and finished sessions.
  *
  * Every plan holds its own copy, so each file is complete and no plan depends on another one. `state.marks` says when the
  * user last changed each fact, also when the change was a removal. Where two copies differ, the newest change wins.
@@ -8,11 +8,12 @@
  * on one of them survives a newer plan from another. Their order and placed sessions come with the newer plan. A plan with
  * `apart` set keeps everything to itself and its own copies.
  *
- * Keys: "rule:NAME", "period:ID", "block:ID", "routine:ID", "day:DATE", "event:SLOT", "done:SLOT", "task:ID", "story:ID".
- * Ticks of routines have their own times in the log. Pure functions, no page and no storage. */
+ * Keys: "rule:NAME", "period:ID", "block:ID", "routine:ID", "habit:ID", "day:DATE", "event:SLOT", "done:SLOT", "task:ID", "story:ID".
+ * Ticks of routines and entries of habits have their own times in the log. Pure functions, no page and no storage. */
 window.PlannerShared = (function () {
   var RULES = ["week", "prayer", "speed", "breakMin", "minChunk", "maxChunk", "mode", "alertMin", "auto", "defaultMin", "minPerPage", "weekStart", "learn"];
-  var LISTS = { period: "periods", block: "blocks", routine: "routines" };
+  var LISTS = { period: "periods", block: "blocks", routine: "routines", habit: "habits" };
+  var LOGS = { routine: "routines", habit: "habits" }; // with a log, whose entries count one by one
   var NAMES = { "rule:week": "usual week", "rule:prayer": "prayer times", "rule:mode": "order", block: "busy times", day: "changed days", rule: "planning rules" };
 
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -40,7 +41,7 @@ window.PlannerShared = (function () {
     RULES.forEach(function (k) { out["rule:" + k] = r[k]; });
     Object.keys(LISTS).forEach(function (type) {
       r[LISTS[type]].forEach(function (x) {
-        out[type + ":" + x.id] = type === "routine" ? Object.assign({}, x, { log: undefined }) : x;
+        out[type + ":" + x.id] = LOGS[type] ? Object.assign({}, x, { log: undefined }) : x;
       });
     });
     Object.keys(r.days).forEach(function (iso) { out["day:" + iso] = r.days[iso]; });
@@ -53,14 +54,22 @@ window.PlannerShared = (function () {
     return out;
   }
 
+  /** The time of the last tick or entry in any log. */
+  function ticked(state) {
+    var last = 0;
+    Object.keys(LOGS).forEach(function (type) {
+      state.rules[LOGS[type]].forEach(function (x) { Object.keys(x.log).forEach(function (d) { last = Math.max(last, x.log[d].mt); }); });
+    });
+    return last;
+  }
   /** What a plan looks like now, to find out later what the user changed. `was`: its tasks before they were swapped, which is a change. */
   function look(state, was) {
-    var f = facts(state), out = { texts: {}, items: {}, marks: clone(state.marks) }, old = was ? facts(was) : {};
+    var f = facts(state), out = { texts: {}, items: {}, marks: clone(state.marks), ticked: ticked(state) }, old = was ? facts(was) : {};
     Object.keys(f).forEach(function (k) { if (!was || !isOwn(k)) out.texts[k] = text(f[k]); if (f[k].itemId) out.items[k] = f[k].itemId; });
     Object.keys(old).filter(isOwn).forEach(function (k) { out.texts[k] = text(old[k]); out.marks[k] = mark(was, k); });
     return out;
   }
-  /** Marks everything the user changed since `seen`. Returns the keys. */
+  /** Marks everything the user changed since `seen`. Returns the keys, and "tick:" for news in a log. */
   function note(seen, state, now) {
     var f = facts(state), out = [];
     Object.keys(Object.assign({}, seen.texts, f)).forEach(function (k) {
@@ -73,6 +82,7 @@ window.PlannerShared = (function () {
       state.marks[k] = Math.max(now, was + 1, mark(state, k) + 1);
       out.push(k);
     });
+    if (ticked(state) > seen.ticked) out.push("tick:"); // it has its own time, so it needs no mark
     return out;
   }
 
@@ -112,7 +122,7 @@ window.PlannerShared = (function () {
       var list = r[LISTS[type]], at = list.findIndex(function (y) { return y.id === id; });
       if (!x) { if (at !== -1) list.splice(at, 1); return; }
       x = clone(x);
-      if (type === "routine") x.log = at === -1 ? {} : list[at].log;
+      if (LOGS[type]) x.log = at === -1 ? {} : list[at].log;
       if (at === -1) list.push(x); else list[at] = x;
     } else {
       to.schedule = to.schedule.filter(function (d) {
@@ -157,16 +167,40 @@ window.PlannerShared = (function () {
       out.moved = true;
       out.keys.push(k);
     });
-    to.rules.routines.forEach(function (r) {
-      var twin = from.rules.routines.find(function (x) { return x.id === r.id; });
-      if (twin) Object.keys(twin.log).forEach(function (d) {
-        if (twin.log[d].mt <= (r.log[d] ? r.log[d].mt : 0)) return;
-        r.log[d] = clone(twin.log[d]);
-        out.any = out.moved = true;
-        out.keys.push("tick:" + r.id);
+    twins(from, to, function (theirs, own, id) {
+      Object.keys(theirs).forEach(function (d) {
+        if (theirs[d].mt <= (own[d] ? own[d].mt : 0)) return;
+        var news = own[d] || !theirs[d].off; // an entry that is gone and was never here is nothing to tell anybody
+        own[d] = clone(theirs[d]);
+        out.any = true;
+        if (!news) return;
+        out.moved = true;
+        out.keys.push("tick:" + id);
       });
     });
     return out;
+  }
+  /** Calls fn(log in a, log in b, id) for every routine and habit that both plans have. */
+  function twins(a, b, fn) {
+    Object.keys(LOGS).forEach(function (type) {
+      b.rules[LOGS[type]].forEach(function (x) {
+        var twin = a.rules[LOGS[type]].find(function (y) { return y.id === x.id; });
+        if (twin) fn(twin.log, x.log, x.id);
+      });
+    });
+  }
+  /**
+   * Undo puts the plan `before` back in place of `after`. Ticks and entries that differ get a new time in it, or the copy
+   * in another plan or on another device would bring them back. The other facts get theirs from note().
+   */
+  function takeBack(before, after, now) {
+    twins(after, before, function (theirs, own) {
+      Object.keys(Object.assign({}, own, theirs)).forEach(function (d) {
+        if (text(own[d]) === text(theirs[d])) return;
+        if (!own[d]) own[d] = "v" in theirs[d] ? { v: 0, t: -1 } : Object.assign({}, theirs[d], { off: true });
+        own[d].mt = Math.max(now, own[d].mt || 0, theirs[d] ? theirs[d].mt + 1 : 0);
+      });
+    });
   }
   /** True if `from` has newer content than `to`. A newer mark alone is no reason to send a plan: devices forget old marks at different times. */
   function ahead(from, to) { return give(from, clone(to)).moved; }
@@ -187,18 +221,15 @@ window.PlannerShared = (function () {
     }).filter(function (x) { return x.any; });
   }
 
-  /** Gives a plan the settings of another one, whatever their marks. Routines that only this plan has are kept. */
+  /** Gives a plan the settings of another one, whatever their marks. Routines and habits that only this plan has are kept. */
   function adopt(from, to) {
     var a = facts(from), b = facts(to);
     Object.keys(Object.assign({}, b, a)).filter(isSetting).forEach(function (k) {
-      if (!(k in a) && kind(k) === "routine") return;
+      if (!(k in a) && LOGS[kind(k)]) return;
       if (text(a[k]) !== text(b[k])) put(to, k, a[k]);
       if (mark(from, k)) to.marks[k] = mark(from, k); else delete to.marks[k];
     });
-    from.rules.routines.forEach(function (r) {
-      var own = to.rules.routines.find(function (x) { return x.id === r.id; });
-      own.log = Object.assign(clone(r.log), own.log);
-    });
+    twins(from, to, function (theirs, own) { Object.keys(theirs).forEach(function (d) { if (!own[d]) own[d] = clone(theirs[d]); }); });
   }
 
   /** Settings that differ between plans from before settings were shared, in words. Nobody has said yet which ones count. */
@@ -206,7 +237,7 @@ window.PlannerShared = (function () {
     var linked = plans.filter(function (p) { return !p.apart; }), all = linked.map(facts), out = [];
     all.forEach(function (f) {
       Object.keys(f).forEach(function (k) {
-        if (!isSetting(k) || kind(k) === "routine" || linked.some(function (p) { return mark(p, k); })) return;
+        if (!isSetting(k) || LOGS[kind(k)] || linked.some(function (p) { return mark(p, k); })) return;
         if (all.every(function (g) { return text(g[k]) === text(f[k]); })) return;
         var name = kind(k) === "period" ? f[k].name || "special times" : NAMES[k] || NAMES[kind(k)];
         if (out.indexOf(name) === -1) out.push(name);
@@ -214,15 +245,15 @@ window.PlannerShared = (function () {
     });
     return out;
   }
-  /** Decides that: the settings of `plan` count for all. Routines and events of the other plans are kept and shared too. */
+  /** Decides that: the settings of `plan` count for all. Routines, habits and events of the other plans are kept and shared too. */
   function choose(plan, plans, now) {
     plans.filter(function (p) { return !p.apart; }).forEach(function (p) {
       Object.keys(facts(p)).forEach(function (k) {
-        if (isSetting(k) && kind(k) !== "routine") plan.marks[k] = Math.max(now, mark(p, k) + 1, mark(plan, k)); // what `plan` does not have goes
+        if (isSetting(k) && !LOGS[kind(k)]) plan.marks[k] = Math.max(now, mark(p, k) + 1, mark(plan, k)); // what `plan` does not have goes
         else if (!isOwn(k) && !mark(p, k)) p.marks[k] = now;
       });
     });
   }
 
-  return { isShared: isShared, facts: facts, look: look, note: note, give: give, ahead: ahead, align: align, adopt: adopt, differences: differences, choose: choose };
+  return { isShared: isShared, facts: facts, look: look, note: note, give: give, takeBack: takeBack, ahead: ahead, align: align, adopt: adopt, differences: differences, choose: choose };
 })();

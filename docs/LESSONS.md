@@ -25,6 +25,7 @@ Most planning bugs were one mistake in different clothes: **a replan quietly und
 
 Other rules that paid off:
 
+- **Undo must be newer than what it undoes.** It put back the old plan, but a tick already copied to another plan had the later time and came straight back. Whatever is merged by time needs a new time on Undo too.
 - An Undo that restores everything must disappear at the next change, or it removes that one too.
 - After an action, say what really happened, by comparing before and after. "Moved to 11:30. The other 28 minutes follow after Dhuhr" is worth more than "Saved".
 - When entries need odd names to be told apart, such as "Ramadan, Saturday", the data model is missing a level.

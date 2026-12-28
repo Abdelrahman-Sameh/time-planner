@@ -6,7 +6,7 @@ global.window = {};
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 const MODULES = fs.readdirSync(path.join(ROOT, "frontend")).filter((f) => f.endsWith(".js"));
-const PURE = ["prayer", "days", "sky", "routines", "scheduler", "store", "shared", "adapt", "library", "autosave", "vault", "importer", "calendar"];
+const PURE = ["prayer", "days", "sky", "routines", "habits", "scheduler", "store", "shared", "adapt", "library", "autosave", "vault", "importer", "calendar"];
 const loaded = Object.fromEntries(PURE.map((f) => {
   const before = Object.keys(window);
   require("../frontend/" + f + ".js");
@@ -67,10 +67,11 @@ test("docs: the data format lists exactly the fields of a plan", () => {
   slot.wish = E.wishHere(today, slot, { home: E.homeOf(today, slot) });
   Object.assign(raw, { stories: [{ id: "g", title: "x" }], queue: [S.newTask({ title: "x" })], schedule: [{ id: today, date: today, slots: [slot] }], history: { "2027-01-03": { planned: 1, done: 1, closed: true } } });
   raw.rules.routines = [S.newRoutine({ title: "x" })];
+  raw.rules.habits = [S.newHabit({ title: "x", log: { a: { date: today, t: 1 } } })];
   raw.rules.categories = [{ name: "x", color: 1 }];
   const p = S.normalize(raw, today), s = p.schedule[0].slots[0];
   const parts = {
-    "Plan": p, "Rules": p.rules, "Day hours": p.rules.week[0], "Period": p.rules.periods[0], "Prayer": p.rules.prayer, "Routine": p.rules.routines[0],
+    "Plan": p, "Rules": p.rules, "Day hours": p.rules.week[0], "Period": p.rules.periods[0], "Prayer": p.rules.prayer, "Routine": p.rules.routines[0], "Habit": p.rules.habits[0],
     "Busy time": p.rules.blocks[0], "Story": p.stories[0], "Task": p.queue[0], "Session": s, "Wish": s.wish, "History": p.history["2027-01-03"]
   };
   for (const [name, value] of Object.entries(parts)) assert.deepEqual(firstColumn(section(doc, name)).sort(), Object.keys(value).sort(), name);
@@ -95,7 +96,7 @@ test("docs: buttons and sections are named as in the app", () => {
 });
 
 test("docs: the tests named in the requirements exist", () => {
-  const all = ["planner", "shared", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
+  const all = ["planner", "shared", "habits", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
   for (const line of read("docs/REQUIREMENTS.md").split("\n").filter((l) => /^\| (?!Requirement|-)/.test(l) && !l.startsWith("|---"))) {
     for (const [, name] of line.split("|")[3].matchAll(/`([^`]+)`/g)) assert.ok(all.includes('test("' + name), name);
   }

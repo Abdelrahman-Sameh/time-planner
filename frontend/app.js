@@ -1,7 +1,7 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, H = window.PlannerHabits;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
@@ -228,6 +228,8 @@
     return true;
   }
   function touch(slot) { slot.mt = Date.now(); }
+  /** The time for a change of a tick or entry: newer than what it changes, also when this device's clock runs behind. */
+  function later(entry) { return Math.max(Date.now(), entry ? entry.mt + 1 : 0); }
 
   /** Runs `fn`, then offers to put back the plan as it was before. `fn` may return a better message. */
   function undoable(message, fn) {
@@ -237,6 +239,7 @@
     if (typing()) renderPlanner(); // its fields may belong to something that was just removed
     toast(message, function () {
       if (before.planId !== state.planId) return;
+      F.takeBack(before, state, Date.now());
       before.rev = state.rev;
       state = before;
       unscheduled = [];
@@ -757,7 +760,7 @@
   function renderToday() {
     if (hidden("today")) return;
     var today = todayISO(), now = nowMin(), names = trackNames(), sun = P.sun(today, state.rules.prayer);
-    var blank = !state.queue.length && !state.schedule.length && !state.rules.routines.length;
+    var blank = !state.queue.length && !state.schedule.length && !state.rules.routines.length && !state.rules.habits.length;
     T.sun(sun.rise, sun.maghrib);
     $("weekStrip").hidden = $("todayTop").hidden = blank;
     if (blank) {
@@ -801,6 +804,8 @@
     }
     if (rows.length) out.push(el("div", { class: "line" }, rows));
     if (loose.length) out.push(el("h3", {}, live ? "Any time today" : "Any time"), el("div", { class: "line loose" }, loose.map(function (x) { return routineRow(x, names); })));
+    var habits = state.rules.habits.filter(function (h) { return h.show && (live || H.on(h, date)); });
+    if (habits.length) out.push(el("h3", {}, "Habits to stop"), el("div", { class: "habits" }, habits.map(function (h) { return habitRow(h, live ? "" : date); })));
     fill("todayContent", out);
   }
 
@@ -883,7 +888,8 @@
     function kept() { return JSON.stringify(R.busy(date, state.rules).map(function (x) { return [x.start, x.end]; })); }
     function apply() {
       var before = kept();
-      state.rules.routines.find(function (x) { return x.id === r.id; }).log[date] = { v: v, t: v === 1 && date === todayISO() ? nowMin() : -1, mt: Date.now() };
+      var log = state.rules.routines.find(function (x) { return x.id === r.id; }).log;
+      log[date] = { v: v, t: v === 1 && date === todayISO() ? nowMin() : -1, mt: later(log[date]) };
       if (kept() !== before) inputsEdited();
     }
     if (v === -1) undoable("“" + r.title + "” skipped for " + (date === todayISO() ? "today" : prettyDate(date)), apply);
@@ -917,6 +923,7 @@
     });
     var box = $("routineEditor");
     box.replaceChildren.apply(box, out.length ? [].concat.apply([], out) : [el("p", { class: "muted" }, "No routines yet. Add your own, or start from a ready-made set and change it.")]);
+    fill("habitEditor", state.rules.habits.map(habitCard));
   }
   function routineCard(r, names, today) {
     var s = R.stats(r, today, state.rules, r.repeat === "month" ? 365 : 30), dots = [];
@@ -932,6 +939,114 @@
       el("button", { class: "btn btn-sm", onclick: function () { undoable(r.paused ? "Routine resumed" : "Routine paused", function () { r.paused = !r.paused; inputsEdited(); }); } }, r.paused ? "Resume" : "Pause"),
       el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + r.title, onclick: function () { undoable("Routine deleted", function () { state.rules.routines.splice(state.rules.routines.indexOf(r), 1); inputsEdited(); }); } }, icon("i-x")));
   }
+
+  // --- Habits to stop (the counting is in habits.js) ---
+  var REASONS = ["Bored", "Stressed", "Tired", "Angry", "With others"];
+  function habitOf(id) { return state.rules.habits.find(function (h) { return h.id === id; }); }
+  function clockTime(e) { return prettyDate(e.date) + " at " + E.fmtTime(e.t); }
+  function times(n) { return n + (n === 1 ? " time" : " times"); }
+  /** The time since the last one, as a big number. */
+  function counter(mins) {
+    var words = H.span(mins).split(" ");
+    return el("div", { class: "count" }, el("strong", {}, mins < 60 ? "<1" : words[0]), " ", el("span", {}, mins < 60 ? "hour" : words[1]));
+  }
+  function record(s) { return s.best && (s.mins > s.best ? "Your longest time so far" : "Best: " + H.span(s.best)); }
+  function happened(h, date) { return el("button", { class: "btn btn-sm no-print", "aria-label": "It happened: " + h.title, onclick: function () { openSlip(h.id, "", date); } }, "It happened"); }
+  /** date: a past day that is shown, or "" for now. */
+  function habitRow(h, date) {
+    var today = todayISO(), s = H.stats(h, today, nowMin()), day = date || today, then = H.times(h).filter(function (e) { return e.date === day; });
+    return el("div", { class: "habit" }, date ? el("div", { class: "count" }, el("strong", {}, String(then.length)), " ", el("span", {}, then.length === 1 ? "time" : "times")) : counter(s.mins),
+      el("div", { class: "slot-main" },
+        el("button", { class: "slot-open", title: "See more", onclick: function () { showHabit(h.id); } }, h.title),
+        el("div", { class: "slot-meta" },
+          !date && H.risky(h, today, nowMin()) && el("span", { class: "late" }, "It often happens around this time"),
+          el("span", {}, then.length ? (date ? "At " : times(then.length) + " today, at ") + then.map(function (e) { return E.fmtTime(e.t); }).join(", ") : "Since " + prettyDate(s.since.date)),
+          !date && s.best > 0 && el("span", {}, record(s)),
+          !date && h.instead && el("span", {}, "Instead: " + h.instead))),
+      happened(h, date));
+  }
+  function showHabit(id) {
+    switchTab("routines");
+    var card = document.querySelector('#habitEditor [data-habit="' + CSS.escape(id) + '"]');
+    if (card) { card.scrollIntoView({ block: "center" }); card.querySelector("button").focus({ preventScroll: true }); }
+  }
+
+  var openLists = {}; // habits whose list of times is open
+  function habitCard(h) {
+    var today = todayISO(), s = H.stats(h, today, nowMin()), p = H.pattern(h, today), list = H.times(h).reverse(), weeks = H.weeks(h, today, 12, state.rules.weekStart);
+    var hit = weeks.filter(function (w) { return w.n > 0; }).length, free = weeks.filter(function (w) { return w.n === 0; }).length;
+    function fact(name, value) { return value && el("div", {}, el("dt", {}, name), el("dd", {}, value)); }
+    return el("div", { class: "habit-card", "data-habit": h.id },
+      el("div", { class: "habit" }, counter(s.mins),
+        el("div", {}, el("strong", {}, h.title), el("div", { class: "muted" }, "Since " + clockTime(s.since) + (h.instead ? ". Instead: " + h.instead : ""))),
+        el("div", { class: "row" }, happened(h, ""), el("button", { class: "btn btn-sm", "aria-label": "Edit " + h.title, onclick: function () { openHabit(h.id); } }, "Edit"))),
+      el("div", { class: "habit-more" },
+        el("div", {}, el("div", { class: "weeks", role: "img", "aria-label": "Last 12 weeks: it happened on " + hit + (hit === 1 ? " day" : " days") + ", not on " + free }, weeks.map(function (w) {
+          return el("i", { class: w.n > 0 ? "hit" : w.n === 0 ? "free" : "", title: w.n < 0 ? "" : prettyDate(w.date) + (w.n ? ": " + times(w.n) : ": not once") });
+        })), el("div", { class: "weeks-key muted", "aria-hidden": "true" }, el("i", { class: "free" }), "Not once", el("i", { class: "hit" }), "It happened")),
+        el("dl", { class: "facts" },
+          fact("Best", s.best > 0 && (s.mins > s.best ? "Now, your longest so far" : H.span(s.best))),
+          fact("Last 30 days", times(s.month)),
+          s.before >= 0 && fact("30 days before", times(s.before)),
+          fact("In total", times(s.count)),
+          p.time && fact("Usual time", E.fmtTime(p.time.from) + " to " + E.fmtTime(p.time.to) + " (" + p.time.n + " of " + p.of + ")"),
+          p.why && fact("Usual reason", p.why.text + " (" + times(p.why.n) + ")"))),
+      list.length > 0 && lazy(el("details", { open: !!openLists[h.id], ontoggle: function () { openLists[h.id] = this.open; } }, el("summary", {}, "Every time (" + list.length + ")")), function () {
+        return el("div", {}, list.map(function (e) {
+          return el("div", { class: "edit-row" }, el("div", { class: "grow" }, clockTime(e) + (e.why ? ", " + e.why : "")), el("button", { class: "btn btn-sm", "aria-label": "Change " + clockTime(e), onclick: function () { openSlip(h.id, e.id, ""); } }, "Change"));
+        }));
+      }));
+  }
+
+  var habitEdit = ""; // the habit in the dialog, "" for a new one
+  function openHabit(id) {
+    var h = habitOf(id) || { title: "", instead: "", from: todayISO(), t: nowMin(), show: true };
+    habitEdit = id;
+    $("habitHeading").textContent = id ? "Edit habit" : "New habit to stop";
+    $("habitTitle").value = h.title;
+    $("habitInstead").value = h.instead;
+    $("habitFromLabel").textContent = id ? "Counting since" : "Last time it happened";
+    $("habitFrom").value = h.from;
+    $("habitFrom").max = todayISO();
+    $("habitTime").value = E.fmtTime(h.t);
+    $("habitShow").checked = h.show;
+    $("habitDelete").hidden = !id;
+    $("habitDialog").showModal();
+  }
+  /** A day and time from a form, never later than now. */
+  function pastTime(date, time) {
+    var o = { date: $(date).value || todayISO(), t: E.toMin($(time).value || "00:00") };
+    return o.date > todayISO() || (o.date === todayISO() && o.t > nowMin()) ? { date: todayISO(), t: nowMin() } : o;
+  }
+  $("habitForm").addEventListener("submit", function (e) {
+    var how = e.submitter ? e.submitter.value : "save", since = pastTime("habitFrom", "habitTime"), old = habitOf(habitEdit);
+    if (how === "cancel" || (habitEdit && !old)) return;
+    if (how === "delete") return undoable("Habit deleted", function () { state.rules.habits.splice(state.rules.habits.indexOf(old), 1); });
+    var next = S.newHabit(Object.assign({}, old || {}, { title: $("habitTitle").value, instead: $("habitInstead").value, from: since.date, t: since.t, show: $("habitShow").checked }));
+    undoable("Habit saved", function () { if (old) state.rules.habits[state.rules.habits.indexOf(old)] = next; else state.rules.habits.push(next); });
+  });
+
+  var slipEdit = null; // { habit, id } of the entry in the dialog; id "" for a new one
+  function openSlip(habit, id, date) {
+    var h = habitOf(habit), e = h.log[id] || { date: date || todayISO(), t: nowMin(), why: "" };
+    slipEdit = { habit: habit, id: id };
+    $("slipHeading").textContent = h.title + (id ? "" : ": it happened");
+    $("slipDate").value = e.date;
+    $("slipDate").max = todayISO();
+    $("slipTime").value = E.fmtTime(e.t);
+    $("slipWhy").value = e.why;
+    $("slipDelete").hidden = !id;
+    fill("slipReasons", H.reasons(h, REASONS).map(function (w) { return el("button", { type: "button", class: "btn btn-sm", onclick: function () { $("slipWhy").value = w; } }, w); }));
+    $("slipDialog").showModal();
+  }
+  $("slipForm").addEventListener("submit", function (e) {
+    var how = e.submitter ? e.submitter.value : "save", h = habitOf(slipEdit.habit), id = slipEdit.id, when = pastTime("slipDate", "slipTime"), why = $("slipWhy").value.trim();
+    if (how === "cancel" || !h) return;
+    if (how === "delete") return undoable("Removed", function () { Object.assign(h.log[id], { off: true, mt: later(h.log[id]) }); });
+    var s = H.stats(h, when.date, when.t), newest = !id && (s.since.date < when.date || (s.since.date === when.date && s.since.t <= when.t));
+    var text = !newest || s.mins < 1440 ? "Noted" : "Noted. That was after " + H.span(s.mins) + (!s.best ? "" : s.mins > s.best ? ", your longest time so far" : ". Your best is " + H.span(s.best));
+    undoable(text, function () { h.log[id || S.uid("e")] = { date: when.date, t: when.t, why: why, mt: later(h.log[id]), off: false }; });
+  });
 
   var routineEdit = null; // { id, days } of the routine in the dialog; id "" for a new one
   function openRoutine(r) {
@@ -1086,7 +1201,7 @@
     return parts;
   }
   function dayInfo(date, names) {
-    var plan = E.dayPlan(date, state.rules), o = { planned: 0, done: 0, parts: names ? partsOf(slotsOn(date), names) : [], events: [], due: [], routines: 0, routinesDone: 0, off: !plan.on, label: plan.label };
+    var plan = E.dayPlan(date, state.rules), o = { planned: 0, done: 0, parts: names ? partsOf(slotsOn(date), names) : [], events: [], due: [], routines: 0, routinesDone: 0, habits: [], off: !plan.on, label: plan.label };
     slotsOn(date).forEach(function (s) {
       if (!s.itemId) { o.events.push(s.title); return; }
       o.planned += s.dur;
@@ -1094,6 +1209,7 @@
     });
     state.queue.concat(state.stories).forEach(function (q) { if (q.due === date) o.due.push(q.title); });
     R.agenda(date, state.rules, "").forEach(function (x) { o.routines++; if (x.done) o.routinesDone++; });
+    state.rules.habits.forEach(function (h) { var n = h.show && H.on(h, date); if (n) o.habits.push(h.title + (n > 1 ? " " + n + "×" : "")); });
     return o;
   }
   function calSummary(dates) {
@@ -1103,7 +1219,10 @@
       t.planned += x.planned; t.done += x.done;
       if (d <= today) { t.routines += x.routines; t.routinesDone += x.routinesDone; }
     });
-    $("calSummary").textContent = [t.planned && E.fmtDuration(t.done) + " of " + E.fmtDuration(t.planned) + " done", t.routines && t.routinesDone + " of " + t.routines + " routines so far"].filter(Boolean).join(", ");
+    $("calSummary").textContent = [t.planned && E.fmtDuration(t.done) + " of " + E.fmtDuration(t.planned) + " done", t.routines && t.routinesDone + " of " + t.routines + " routines so far"].concat(state.rules.habits.map(function (h) {
+      var n = h.show && dates.reduce(function (a, d) { return a + H.on(h, d); }, 0);
+      return n && h.title + " " + times(n);
+    })).filter(Boolean).join(", ");
   }
   function calMove(dir) {
     return function () {
@@ -2005,6 +2124,7 @@
     viewWeek: function () { setView("week"); },
     viewMonth: function () { setView("month"); },
     newRoutine: function () { openRoutine(null); },
+    newHabit: function () { openHabit(""); },
     viewList: function () { setView("list"); },
     calPrev: calMove(-1), calToday: calMove(0), calNext: calMove(1),
     newEvent: function () {

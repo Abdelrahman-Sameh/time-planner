@@ -3,7 +3,7 @@
 window.PlannerStore = (function () {
   var E = window.PlannerEngine, P = window.PlannerPrayer, D = window.PlannerDays;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
-  var VERSION = 8;
+  var VERSION = 9;
   var seq = 0;
 
   function uid(prefix) {
@@ -22,7 +22,7 @@ window.PlannerStore = (function () {
       name: "My plan", startDate: today, speed: 1, breakMin: 10, minChunk: 25, maxChunk: 90,
       mode: "sequential", alertMin: 10, auto: true, defaultMin: 30, minPerPage: 2, weekStart: 0, categories: [],
       week: week([0, 1, 2, 3, 4], "09:00", "17:00", 360),
-      periods: Object.keys(D.OCCASIONS).map(newPeriod), days: {}, routines: [], learn: true, boost: { until: "", mins: 0 }, hushed: {},
+      periods: Object.keys(D.OCCASIONS).map(newPeriod), days: {}, routines: [], habits: [], learn: true, boost: { until: "", mins: 0 }, hushed: {},
       prayer: P.defaults(),
       blocks: [{ id: "lunch", name: "Lunch", start: "13:00", dur: 60, days: [] }]
     };
@@ -97,6 +97,20 @@ window.PlannerStore = (function () {
       start: time(r.start, "18:00"), dur: Math.round(num(r.dur, 30, 5, 1440)),
       from: isIso(r.from) ? r.from : "", until: isIso(r.until) ? r.until : "", paused: !!r.paused, log: log
     };
+  }
+
+  /** Fills in a habit to stop. Every way of creating one goes through here. */
+  function newHabit(o) { return cleanHabit(Object.assign({ id: uid("h") }, o), "", 0); }
+  /** Entries are never dropped, or the longest time would become wrong. Only what was removed before `oldest` is forgotten. */
+  function cleanHabit(h, today, oldest) {
+    var log = {}, raw = h.log && typeof h.log === "object" ? h.log : {};
+    Object.keys(raw).forEach(function (id) {
+      var e = raw[id];
+      if (!e || typeof e !== "object" || !isIso(e.date)) return;
+      var c = { date: e.date, t: Math.round(num(e.t, 0, 0, 1439)), why: str(e.why).trim(), mt: num(e.mt, 0, 0, 1e15), off: !!e.off };
+      if (!c.off || c.mt >= oldest) log[id] = c;
+    });
+    return { id: str(h.id), title: str(h.title).trim() || "Untitled", instead: str(h.instead).trim(), from: isIso(h.from) ? h.from : today, t: Math.round(num(h.t, 0, 0, 1439)), show: h.show !== false, log: log };
   }
 
   // --- Validation: everything read from storage, a file or the cloud goes through normalize() ---
@@ -186,6 +200,11 @@ window.PlannerStore = (function () {
       list(s.schedule).forEach(function (d) {
         list(d.slots).forEach(function (x) { if (x.done && x.itemId && x.mt > 0) s.marks["done:" + x.id] = x.mt; });
       });
+      return s;
+    },
+    8: function (old) { // habits to stop were added; an older app would drop them without a word
+      var s = clone(old);
+      s.version = 9;
       return s;
     }
   };
@@ -279,7 +298,7 @@ window.PlannerStore = (function () {
       if (!MIGRATIONS[v]) throw new Error("Unknown plan version");
       raw = MIGRATIONS[v](raw, today);
     }
-    var r = raw.rules || {}, d = defaultRules(today), routineIds = {}, days = {};
+    var r = raw.rules || {}, d = defaultRules(today), routineIds = {}, habitIds = {}, days = {};
     Object.keys(r.days || {}).forEach(function (iso) { // changes for one day; old ones say nothing any more
       if (isIso(iso) && iso >= E.addDays(today, -60)) days[iso] = Object.assign(cleanDay(r.days[iso], d.week[0]), { extra: !!(r.days[iso] && r.days[iso].extra) });
     });
@@ -301,6 +320,12 @@ window.PlannerStore = (function () {
         var c = cleanRoutine(x, E.addDays(today, -400));
         if (!c.id || routineIds["$" + c.id]) c.id = uid("r");
         routineIds["$" + c.id] = true;
+        return c;
+      }),
+      habits: list(r.habits).map(function (x) {
+        var c = cleanHabit(x, today, E.isoToDate(today).getTime() - 400 * 864e5);
+        if (!c.id || habitIds["$" + c.id]) c.id = uid("h");
+        habitIds["$" + c.id] = true;
         return c;
       }),
       blocks: list(r.blocks).map(function (b) {
@@ -361,7 +386,7 @@ window.PlannerStore = (function () {
     var have = window.PlannerShared.facts(out), marks = raw.marks && typeof raw.marks === "object" ? raw.marks : {};
     Object.keys(marks).forEach(function (k) { // removals are remembered for 400 days, so that an old copy cannot bring them back
       var m = Math.round(num(marks[k], 0, 0, 1e15));
-      if (m && /^(rule|period|block|routine|day|event|done|task|story):./.test(k) && (k in have || (m > E.isoToDate(today).getTime() - 400 * 864e5 && !(k.slice(0, 4) === "day:" && k.slice(4) < E.addDays(today, -60))))) out.marks[k] = m;
+      if (m && /^(rule|period|block|routine|habit|day|event|done|task|story):./.test(k) && (k in have || (m > E.isoToDate(today).getTime() - 400 * 864e5 && !(k.slice(0, 4) === "day:" && k.slice(4) < E.addDays(today, -60))))) out.marks[k] = m;
     });
     return out;
   }
@@ -473,7 +498,7 @@ window.PlannerStore = (function () {
   }
 
   /** True for a plan nobody has put anything into yet. */
-  function isBlank(state) { return !state.queue.length && !state.schedule.length && !state.stories.length && !state.notes && !state.rules.routines.length; }
+  function isBlank(state) { return !state.queue.length && !state.schedule.length && !state.stories.length && !state.notes && !state.rules.routines.length && !state.rules.habits.length; }
 
   // --- Sync ---
   function isNewer(a, b) { return a.rev !== b.rev ? a.rev > b.rev : a.updatedAt > b.updatedAt; }
@@ -599,7 +624,7 @@ window.PlannerStore = (function () {
   }
 
   return {
-    TEMPLATES: TEMPLATES, ROUTINE_PRESETS: ROUTINE_PRESETS, newRoutine: newRoutine, newPeriod: newPeriod, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
+    TEMPLATES: TEMPLATES, ROUTINE_PRESETS: ROUTINE_PRESETS, newRoutine: newRoutine, newHabit: newHabit, newPeriod: newPeriod, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
     presetBlocks: presetBlocks, newTask: newTask, isBlank: isBlank, planQueue: planQueue, storyProgress: storyProgress, splitEvenly: splitEvenly, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
   };
 })();

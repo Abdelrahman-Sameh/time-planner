@@ -16,6 +16,7 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 | A new field in a plan | `normalize` in `store.js`, then [DATA-FORMAT](DATA-FORMAT.md#versions) |
 | What can be typed to add a task | `parseQuickAdd` in `store.js`; for routines `parse` in `routines.js` |
 | Templates for the week, busy times, routines | `TEMPLATES`, `BLOCK_PRESETS`, `ROUTINE_PRESETS` in `store.js` |
+| Habits to stop: what is counted, when a pattern counts | `habits.js`; the screens are `habitRow` and `habitCard` in `app.js` |
 | What the app learns or suggests | `adapt.js` |
 | What to do about missed due dates | `newDates`, `moreTime` and `goFirst` in `adapt.js`; the window is `renderReplan` in `app.js` |
 | What happens on a new day | `newDay` in `app.js`, `closeDays` in `adapt.js` |
@@ -110,6 +111,19 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `describe(r, prayerNames)` | "Every Sun, Tue at 18:00" |
 | `parse(text, today)` | Typed text to a routine, or null |
 
+### habits.js
+
+`window.PlannerHabits`, `H` in `app.js`. Pure.
+
+| Function | Does |
+|---|---|
+| `times(h)` | Every time it happened, the oldest first |
+| `stats(h, today, now)` | Time since the last one, the longest time before, counts |
+| `span(mins)` | "12 days", "5 hours" |
+| `pattern(h, today)`, `risky(h, today, now)` | Usual time and reason; whether that time is near |
+| `on(h, iso)`, `weeks(h, today, count, weekStart)` | How often on a date; the picture of the last weeks |
+| `reasons(h, usual)` | Reasons to pick from, the user's own first |
+
 ### scheduler.js
 
 `window.PlannerEngine`, `E` in other files. Pure. Its first comment explains wishes.
@@ -139,7 +153,7 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `normalize(raw, today)` | **Validates and converts every plan that comes in.** Throws if it is not one |
 | `merge(local, remote, now)` | Two versions of one plan: `{ state, changed, push }` |
 | `emptyState(today)`, `defaultRules(today)`, `isBlank(state)` | A new plan |
-| `newTask(o)`, `newRoutine(o)`, `newPeriod(kind)`, `presetBlocks(key)` | The only ways to create these |
+| `newTask(o)`, `newRoutine(o)`, `newHabit(o)`, `newPeriod(kind)`, `presetBlocks(key)` | The only ways to create these |
 | `planQueue(state)` | Tasks with their story's dates and priority: what the planner gets |
 | `storyProgress(state, id)`, `splitEvenly(total, parts)` | Stories |
 | `parseQuickAdd(text, ctx)`, `parseDate(text, today)` | Typed text to a task or date |
@@ -158,6 +172,7 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `look(state, was)`, `note(seen, state, now)` | Remember a plan; later mark what the user changed since |
 | `give(from, to, common)` | **Passes on what is newer.** The one rule behind sharing and syncing |
 | `ahead(from, to)` | Has `from` anything newer? |
+| `takeBack(before, after, now)` | Makes Undo hold for ticks and entries, also where other copies already have them |
 | `align(plans)` | Brings plans in line; returns those that changed, and whether to lay them out again |
 | `adopt(from, to)` | Gives a plan the settings of another: new plans, imports |
 | `differences(plans)`, `choose(plan, plans, now)` | Settings from before version 8 that differ, and the user's decision |
@@ -244,6 +259,7 @@ Everything on the page. Exposes nothing. In this order:
 | Notices and a new day | `renderBanners`, `newDay` |
 | Due dates that no longer fit | `lateBanner`, `openReplan`, `renderReplan`, `takeWay` |
 | Today | `renderToday`, `renderWeekStrip`, `skyStrip`, `nowLine` |
+| Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `later` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
 | Planner | `renderPlanner`, `renderDays`, `periodRow`, `openDay`, `renderPrayers`, `renderTasks`, `renderStories`, `renderCategories` |

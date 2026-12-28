@@ -194,7 +194,7 @@ test("shared: marks survive saving, are cleaned up, and version 7 ticks keep the
   assert.deepEqual(again.marks, a.marks);
   assert.deepEqual(S.normalize({ ...S.clone(a), marks: { "event:old": 5, "junk": 7, "rule:speed": 8, "__proto__": 3 } }, MON).marks, { "rule:speed": 8 });
   const old = S.normalize({ ...S.clone(a), version: 7, marks: undefined }, MON);
-  assert.deepEqual([old.version, old.marks, old.apart], [8, { ["done:" + id]: 9 }, false]);
+  assert.deepEqual([old.version, old.marks, old.apart], [9, { ["done:" + id]: 9 }, false]);
 });
 
 test("shared: a removal is remembered for 400 days, and forgetting it does not make devices send plans back and forth", () => {
@@ -211,7 +211,7 @@ test("shared: two devices with several plans, offline now and then, always end u
     let z = seed * 7919; const rnd = (n) => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >> 8) % n; };
     const start = [plan("a", ["t0", "t1"]), plan("b", ["t0", "t1", "t2"]), plan("c", ["t2", "t0"]), plan("d", ["t0"], { apart: true })];
     const devices = [S.clone(start), S.clone(start)], cloud = Object.fromEntries(start.map((p) => [p.planId, S.clone(p)]));
-    const truth = {}, log = []; let now = Date.UTC(2027, 0, 4), n = 0; // the last thing the user did to each fact
+    const truth = {}, entries = {}, log = []; let now = Date.UTC(2027, 0, 4), n = 0; // the last thing the user did to each fact
     const get = (dev, id) => dev.find((p) => p.planId === id);
     const swap = (dev, p) => { dev[dev.findIndex((x) => x.planId === p.planId)] = p; };
     const settle = (dev) => C.align(dev).forEach((x) => { if (x.moved) lay(x.plan); });
@@ -226,7 +226,7 @@ test("shared: two devices with several plans, offline now and then, always end u
       return pushes;
     };
     for (let step = 0; step < 14; step++) {
-      const dev = devices[rnd(2)], p = dev[rnd(4)], what = rnd(11);
+      const dev = devices[rnd(2)], p = dev[rnd(4)], what = rnd(13);
       now += rnd(3) ? 1 + rnd(50) : 0; // also two changes in the same millisecond
       if (what === 8) { sync(dev); log.push("sync"); continue; }
       const seen = C.look(p), days = p.schedule, open = slots(p).filter((s) => s.itemId && !s.done), done = slots(p).filter((s) => s.done), ev = slots(p).filter((s) => !s.itemId);
@@ -241,6 +241,13 @@ test("shared: two devices with several plans, offline now and then, always end u
       if (what === 7 && done.length) find(done[rnd(done.length)].id).done = false;
       if (what === 9) p.queue.splice(rnd(p.queue.length + 1), 0, task("n" + n++, 60 + 30 * rnd(4)));
       if (what === 10 && p.queue.length > 1) { if (rnd(2)) p.queue.splice(rnd(p.queue.length), 1); else p.queue[rnd(p.queue.length)].min1x = 60 + 30 * rnd(6); }
+      const habits = p.rules.habits, h = habits[rnd(habits.length || 1)];
+      if (what === 11) { if (h && !rnd(4)) habits.splice(habits.indexOf(h), 1); else if (h && rnd(2)) h.title = "H" + now; else habits.push(S.newHabit({ id: "h" + n++, title: "H", from: MON })); }
+      if (what === 12 && h) {
+        const live = Object.keys(h.log).filter((x) => !h.log[x].off), id = live.length && !rnd(3) ? live[0] : "x" + n++;
+        h.log[id] = h.log[id] ? { ...h.log[id], off: true, mt: Math.max(now, h.log[id].mt + 1) } : { date: MON, t: 5, why: "", mt: now, off: false };
+        if (!p.apart) entries[h.id + " " + id] = !h.log[id].off;
+      }
       lay(p);
       const keys = C.note(seen, p, now), f = C.facts(p);
       if (keys.length) { p.rev++; p.updatedAt = now; }
@@ -263,6 +270,7 @@ test("shared: two devices with several plans, offline now and then, always end u
         if (!v.tie) assert.equal(JSON.stringify(f[key]), v.is, say(p.planId + " missed the last change of " + k));
       }
       for (const q of p.queue) assert.ok(work(p, q.id) >= q.min1x - 2, say("work lost in " + p.planId + " " + q.id + ": " + work(p, q.id)));
+      for (const h of p.rules.habits) assert.deepEqual(Object.keys(h.log).filter((x) => !h.log[x].off).sort(), Object.keys(entries).filter((x) => entries[x] && x.startsWith(h.id + " ")).map((x) => x.split(" ")[1]).sort(), say("entries of " + h.id + " in " + p.planId));
       assert.equal(new Set(slots(p).map((s) => s.id)).size, slots(p).length, say("a session twice in " + p.planId));
       assert.deepEqual(S.normalize(S.clone(p), MON).marks, p.marks);
     }

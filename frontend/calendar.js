@@ -149,7 +149,7 @@ window.PlannerCalendar = (function () {
 
   /**
    * A month as a grid. o: { dates, month "YYYY-MM-", today, dayLabel(date), info(date), onDay(date) }
-   * info: { planned, done, parts, events, due, routines, routinesDone, off, label }
+   * info: { planned, done, parts, events, due, routines, routinesDone, habits, off, label }
    */
   function renderMonth(box, o) {
     var root = div("month");
@@ -167,7 +167,8 @@ window.PlannerCalendar = (function () {
       if (x.routines && date <= o.today) cell.append(div("month-text", x.routinesDone + "/" + x.routines + " routines"));
       x.due.slice(0, 1).forEach(function (t) { cell.append(div("month-tag due", "Due: " + t)); });
       x.events.slice(0, 2).forEach(function (t) { cell.append(div("month-tag", t)); });
-      cell.setAttribute("aria-label", date + ", " + E.fmtDuration(x.planned) + " planned, " + x.events.concat(x.due).join(", "));
+      if (x.habits.length) cell.append(div("month-tag habit-tag", x.habits.length === 1 ? x.habits[0] : x.habits.length + " habits"));
+      cell.setAttribute("aria-label", date + ", " + E.fmtDuration(x.planned) + " planned, " + x.events.concat(x.due, x.habits).join(", "));
       cell.addEventListener("click", function () { o.onDay(date); });
       root.append(cell);
     });

@@ -147,6 +147,11 @@
       <p class="muted">Things that come back every day, week, month or year. With a time, work is planned around them. Without one, they are a checklist on Today. Monthly and weekly ones stay on the list if you miss their day.</p>
       <div id="routineEditor"></div>
     </div>
+    <div class="card">
+      <div class="card-head"><h2>Habits to stop</h2><button class="btn btn-sm btn-primary" data-action="newHabit">New habit</button></div>
+      <p class="muted">Something you want to do less, or not at all. Press <strong>It happened</strong> each time, and the app counts the days since then. After a few times it also shows when and why it usually happens.</p>
+      <div id="habitEditor"></div>
+    </div>
   </section>
 
   <section id="tab-planner" class="panel">
@@ -422,6 +427,40 @@
   <div id="routineDayActions" class="row dialog-actions"></div>
 </dialog>
 
+<dialog id="habitDialog">
+  <form id="habitForm" method="dialog">
+    <h2 id="habitHeading"></h2>
+    <label class="field"><span>Habit</span><input type="text" id="habitTitle" placeholder="Biting my nails" autocomplete="off" required /></label>
+    <label class="field"><span>What will you do instead? (optional)</span><input type="text" id="habitInstead" placeholder="Drink a glass of water" autocomplete="off" /></label>
+    <div class="grid">
+      <label class="field"><span id="habitFromLabel"></span><input type="date" id="habitFrom" required /></label>
+      <label class="field"><span>Time</span><input type="time" id="habitTime" required /></label>
+    </div>
+    <label class="check"><input type="checkbox" id="habitShow" /> Show it on Today and in the calendar</label>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save habit</button>
+      <button class="btn btn-danger" value="delete" id="habitDelete" formnovalidate>Delete</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="slipDialog">
+  <form id="slipForm" method="dialog">
+    <h2 id="slipHeading" tabindex="-1" autofocus></h2>
+    <div class="grid">
+      <label class="field"><span>Day</span><input type="date" id="slipDate" required /></label>
+      <label class="field"><span>Time</span><input type="time" id="slipTime" required /></label>
+    </div>
+    <label class="field"><span>What led to it? (optional)</span><input type="text" id="slipWhy" autocomplete="off" /></label>
+    <div id="slipReasons" class="row" role="group" aria-label="Common reasons"></div>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save</button>
+      <button class="btn btn-danger" value="delete" id="slipDelete" formnovalidate>Remove</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="plansDialog">
   <h2 tabindex="-1" autofocus>Your plans</h2>
   <p class="muted">Settings, events and finished sessions are the same in all plans. Tasks, their order and sessions you moved belong to one plan. Plans don't avoid each other's sessions, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
@@ -509,6 +548,7 @@
 <script src="frontend/days.js"></script>
 <script src="frontend/sky.js"></script>
 <script src="frontend/routines.js"></script>
+<script src="frontend/habits.js"></script>
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>
 <script src="frontend/shared.js"></script>

@@ -51,6 +51,9 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Requirement | Where | Checked by |
 |---|---|---|
 | Daily, weekly, monthly and yearly routines | `routines.js` | `routines fall on the right days` |
+| Count a bad habit: how often, and the days since the last time | `habits.js`, `habitCard` | `habits: counts the time since the last one`; browser |
+| See it in the calendar and on Today | `dayInfo`, `habitRow` | Browser |
+| Its history is never lost, on any device | `shared.js` | `habits: entries made on two devices while apart are all kept`, `shared: two devices with several plans`; two versions in a browser |
 | The app adapts by itself and never gets the user stuck | `adapt.js`, `newDay()` | `adapt: a finished day is recorded once` |
 | What the user typed changes only when they agree | Suggestions with Undo | `adapt: suggestions appear only with enough evidence` |
 | Folders, videos, books, CSV and lists become tasks | `importer.js` | `import: files by file or by folder` |

@@ -30,16 +30,17 @@ There is no linter. Tests load the browser scripts by setting `global.window = {
 2. `frontend/days.js` → `window.PlannerDays`: the hours of a date (`dayPlan`), special times of the year, and a table of Ramadan and Eid dates. Pure.
 3. `frontend/sky.js` → `window.PlannerSky`: the colours of the sky at a place and date. Pure.
 4. `frontend/routines.js` → `window.PlannerRoutines`: which routines fall on a date and when, their history, and quick-add parsing. Pure.
-5. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
-6. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and migrations), sync `merge`, quick-add parsing, `.ics`. Pure.
-7. `frontend/shared.js` → `window.PlannerShared`: what all plans have in common, when each of these facts was last changed, and passing the newest on. Pure. `store.js` needs it for `normalize` and `merge`, so load both.
-8. `frontend/adapt.js` → `window.PlannerAdapt`: what the plan learns, day rollover, suggestions, rescuing late work. Pure.
-9. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
-10. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
-11. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
-12. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`, with a symbol `k-NAME` in `index.html`. Only file measuring touches the browser.
-13. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, the month grid, and the bars that show how full a day is. Reports through callbacks and never changes state.
-14. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
+5. `frontend/habits.js` → `window.PlannerHabits`: habits to stop; counts, longest time, usual time and reason. Pure. Never touches the schedule.
+6. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
+7. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and migrations), sync `merge`, quick-add parsing, `.ics`. Pure.
+8. `frontend/shared.js` → `window.PlannerShared`: what all plans have in common, when each of these facts was last changed, and passing the newest on. Pure. `store.js` needs it for `normalize` and `merge`, so load both.
+9. `frontend/adapt.js` → `window.PlannerAdapt`: what the plan learns, day rollover, suggestions, rescuing late work. Pure.
+10. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
+11. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
+12. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
+13. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`, with a symbol `k-NAME` in `index.html`. Only file measuring touches the browser.
+14. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, the month grid, and the bars that show how full a day is. Reports through callbacks and never changes state.
+15. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
 
 Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-tab`, or `data-part` for the sections of the Planner tab. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
@@ -53,7 +54,7 @@ New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 - `theme.js` sets `.home-screen` in the iPhone app, where the clock is always white: what lies behind it must stay dark.
 - Symbols are `<symbol>`s in `index.html`, used through `icon("i-NAME")`.
 
-### State (version 8)
+### State (version 9)
 
 `{ version, planId, rev, updatedAt, notes, notesMt, dirty, apart, marks, history, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. The other `study_planner_*` keys (theme, view, sync) are from the app's first name; renaming them would reset people's settings. Code that writes a plan to storage must also call `files.save(plan)` (`persist()` does). Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
 
@@ -64,6 +65,7 @@ New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 - `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
 - All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
 - Routines live in `rules.routines` with their own `log` per date (`v`: 1 done, -1 skipped, 0 neither; `mt` for merging). They are never tasks or slots.
+- Habits to stop live in `rules.habits`. Their log has one entry per time, under its own id, so entries from two devices never collide. A removed entry stays with `off: true`. Never drop real entries by age: the longest time would become wrong.
 - `slot.est` is the time the estimate gave a finished session, set in `setDone()`; comparing it with `dur` is how the real pace is learned. `history` holds planned and done minutes per day.
 - For a format change, raise `VERSION` and add a step to `MIGRATIONS` in `store.js`. Older app versions refuse newer data, and sync stops rather than overwrite it.
 
@@ -71,10 +73,11 @@ To change state: mutate it, then `changed()` (save and render). Use `inputsChang
 
 ### What all plans share
 
-Settings, routines, events and finished sessions belong to the person, not to a plan. Every plan still holds its own copy, so files, sync and exports stay complete, and no plan needs another one.
+Settings, routines, habits, events and finished sessions belong to the person, not to a plan. Every plan still holds its own copy, so files, sync and exports stay complete, and no plan needs another one.
 
 - `state.marks` says when the user last changed each fact, also when it was removed. **The newest change wins**, whatever plan or device it comes from, so the order in which news arrives does not matter. `give`, `align` and `merge` all use this one rule.
 - `save()` finds out by itself what changed: it compares with `seen`, the plan at the last save. So set `seen = F.look(state)` whenever `state` is replaced by something the user did not type (opening, receiving), or it is taken for their edit. Undo needs nothing: it is a change like any other.
+- Ticks and habit entries have no mark but their own `mt`. Set it with `later(entry)`, so that a change is always newer than what it changes. Undo gives them a new time too (`takeBack`), or the copy in another plan would bring them back.
 - `share()` brings the plans in line and lays out those that changed. It raises no `rev`: an old copy of a plan must not beat newer tasks from another device because a setting reached it.
 - Tasks and stories have marks too, but go only to the same plan on other devices (`isShared`). Task edits, order, stories and placed sessions never pass from plan to plan. Keep it that way: the user sees one plan and cannot notice what happens to the tasks of another.
 - A finished session counts in another plan only for the same step: same id and same title.

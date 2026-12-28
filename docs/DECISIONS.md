@@ -41,6 +41,9 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Printing uses the light colours | Paper is white, and browsers leave out dark backgrounds. |
 | Draw only what is visible | With 600 sessions, a tick took 460 ms, because hidden forms for every task were rebuilt. It now takes 30 ms. |
 | Routines are not tasks | A task is finished once; a routine comes back and has a history. Keeping them apart leaves the scheduler simple: a routine is only busy time or a checklist item. |
+| Habits to stop are not routines | A routine asks "done today?" once a day. A bad habit can happen many times or never, and the time in between is what counts. |
+| "It happened" opens a small window | Two taps instead of one, but the time can be corrected and the reason is caught while it is fresh. Without it, the app could count but not help. |
+| No red, no praise, no lost medals | The number starts again, the best time and the history stay. Shame makes people stop writing it down, and then the numbers are worth nothing. |
 | Adapt alone, or only suggest? | The app changes what it planned itself (when, how long, how much). What the person typed changes only after they accept a suggestion, with Undo. |
 | Due dates move only on request | The app cannot tell a target from a booked exam. It lists what would move, and a real deadline can be unticked. |
 | Ways out are worked out before the choice | "Add time" is easy to say, but only the result shows whether ten minutes or two hours are meant. It takes about a second on a plan with 600 sessions. |

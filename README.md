@@ -13,6 +13,7 @@ Open it at `https://abdelrahman-sameh.github.io/time-planner/`, or run it locall
 - **Several plans:** keep old, current and future plans side by side, each with its own tasks and schedule. Settings, events and finished sessions are the same in all of them.
 - **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Routines:** things that repeat daily, weekly, monthly or yearly, at a time, after a prayer, or as a checklist, with their history.
+- **Habits to stop:** the days since the last time, your best, how often, and when and why it usually happens.
 - **Adapts by itself:** unfinished work moves on after its day, sessions get the time they really take, and weekdays that never work out get lighter.
 - **Day, week, month and list views.** In the day and week calendar, drag a session to move it, drag its lower edge to change its length, tap to edit. The rest flows around it, and putting it back gives you the plan from before.
 - **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
@@ -81,6 +82,19 @@ Pay rent every month on 1
 - **Missed:** weekly routines stay on the list until their next turn, monthly and yearly ones for two weeks. Daily ones do not pile up.
 - **Skip** leaves a day out without counting it as missed, and gives its time back to work.
 
+### Habits to stop
+
+For something you want to do less, or not at all. Add it in **Routines → Habits to stop** with the last time it happened, and what you will do instead. Then press **It happened** each time, on Today or in the Routines tab.
+
+- **The big number** is the time since the last one. Your best time is next to it.
+- **What led to it** is optional. Pick a reason or type your own.
+- **The picture** shows the last 12 weeks, day by day. Next to it: how often in the last 30 days, and in the 30 days before.
+- **Usual time and reason** appear after 4 entries within 90 days, if there is a pattern. Shortly before that time, Today says so.
+- **In the calendar**, the month shows the days, and the line at the top counts them. To keep a habit out of sight, untick **Show it on Today and in the calendar**.
+- **Forgot one, or pressed by mistake?** Choose another day and time in the window, or open **Every time** to change or remove an entry.
+
+Habits never move your sessions. They are the same in all your plans and on all your devices, and encrypted in the GitHub sync. Plan files and exports contain them in readable form, so think of that before you give one to somebody.
+
 ### How it adapts
 
 Switch this on or off in **Planner → Rules → Adapting to you**, which also lists everything it has learned.
@@ -123,7 +137,7 @@ What belongs to you is the same in every plan, now and in plans you add later:
 | The same in all plans | Belongs to one plan |
 |---|---|
 | Hours, special times, changed days, prayer times, busy times, planning rules | Tasks and stories, their order and dates |
-| Routines and their history | Sessions you moved or placed |
+| Routines and habits, with their history | Sessions you moved or placed |
 | Events, also when you move or delete them | Notes, categories, name and start date |
 | Finished sessions of a step that is in both plans, with the same name | |
 
@@ -137,7 +151,7 @@ When a change reaches another plan, that plan is laid out again at once, and the
 
 **Settings → Save plans as files → Choose folder** keeps one JSON file per plan, named after the plan, and updates it a moment after every change. This needs Edge or Chrome on a computer, with the app open. Phones cannot write to a folder, but their changes reach the files through sync the next time the app is open on the computer. The browser may ask you to allow access again after a restart; the app shows a **Continue saving** button when it does.
 
-The files are copies, and each one holds everything: tasks, settings, routines, events and progress. To load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. When you delete a plan, its file moves to the subfolder **Deleted plans**.
+The files are copies, and each one holds everything: tasks, settings, routines, habits, events and progress. To load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. When you delete a plan, its file moves to the subfolder **Deleted plans**.
 
 ### Splitting a big story into steps
 

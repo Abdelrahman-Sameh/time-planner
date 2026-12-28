@@ -110,6 +110,15 @@ After the change of hours, the larger plan showed ten warnings, one for each sub
 - Moving the dates never moves a session. This was checked with 600 random plans.
 - A change of hours now also says when another plan misses dates because of it.
 
+## 16. Habits to stop (28 December)
+
+The user wanted to note when a bad habit happens, see how often and how many days ago, and use the planner every day.
+
+- A counter with the longest time, a picture of 12 weeks, marks in the calendar, and **It happened** on Today.
+- After a few entries it names the usual time and reason, and says on Today when that time is near.
+- Found on the way: Undo of a skipped routine did not hold when another plan or device already had it. Fixed for ticks and entries.
+- The format became version 9, so that a device with the older app stops syncing instead of dropping the habits. This was checked with both versions side by side.
+
 ## Where it stands
 
 As of 28 December 2026:
@@ -117,7 +126,7 @@ As of 28 December 2026:
 | Part | State |
 |---|---|
 | App | Live and free, used on a computer and a phone |
-| Data format | Version 8 |
+| Data format | Version 9 |
 | Sync | Through a private GitHub repository. Saves in the new format have arrived there |
 | Firebase | Still in the code, to be removed once nobody uses it |
 | Tests | Unit tests, a test for these documents, and browser checks beside the repository |
