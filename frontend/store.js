@@ -254,7 +254,7 @@ window.PlannerStore = (function () {
   /** Where the user put a session; see scheduler.js. */
   function cleanWish(w) {
     if (!w || typeof w !== "object" || !isIso(w.date)) return null;
-    var home = w.home && isIso(w.home.date) ? { date: w.home.date, at: Math.round(num(w.home.at, 0, 0, 2879)) } : { date: "", at: 0 };
+    var home = w.home && isIso(w.home.date) ? { date: w.home.date, at: Math.round(num(w.home.at, 0, 0, 2879)), dur: Math.round(num(w.home.dur, 0, 0, 1440)), credit: num(w.home.credit, 0, 0, 1e6) } : { date: "", at: 0 };
     return {
       date: w.date, at: Math.round(num(w.at, 540, 0, 2879)), dur: Math.round(num(w.dur, 30, 1, 1440)), credit: num(w.credit, 0, 0, 1e6), before: num(w.before, 0, 0, 1e6),
       home: home, own: !!w.own, keep: !!w.keep, off: !!w.off, t: num(w.t, 0, 0, 1e9)

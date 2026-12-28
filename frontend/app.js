@@ -400,7 +400,7 @@
     } else if (action === "pin") {
       undoable("", function () {
         if (f.slot.pinned) { E.release(f.slot); inputsEdited(); return "The planner decides about it again"; }
-        f.slot.wish = E.wishHere(f.day.date, f.slot, { before: E.workBefore(state.schedule, f.day.date, f.slot), home: { date: f.day.date, at: f.slot.at }, own: false, t: E.newest(state.schedule) + 1 });
+        f.slot.wish = E.wishHere(f.day.date, f.slot, { before: E.workBefore(state.schedule, f.day.date, f.slot), home: E.homeOf(f.day.date, f.slot), own: false, t: E.newest(state.schedule) + 1 });
         f.slot.pinned = true;
         return "It stays at " + E.fmtTime(f.slot.at) + " when the plan changes";
       });

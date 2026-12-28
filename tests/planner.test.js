@@ -372,7 +372,7 @@ test("several moved sessions can be put back in any order", () => {
 
 test("random changes taken back step by step always give the plan from before", () => {
   let z = 5;
-  const rnd = (n) => { z = (z * 1103515245 + 12345) & 0x7fffffff; return (z >> 8) % n; };
+  const rnd = (n) => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >> 8) % n; };
   for (let k = 0; k < 120; k++) {
     const q = Array.from({ length: 2 + rnd(5) }, (_, i) => task("t" + i, 20 + rnd(230)));
     const r = [winter(), winter({ maxChunk: 0 }), rules({ week: everyDay("09:00", "18:00", 240), maxChunk: 90, minChunk: 25 }), winter({ mode: "balanced" })][k % 4];
@@ -405,6 +405,19 @@ test("work cut off a session the user moved comes back to it, unless the user se
   const short = planner(winter(), [task("a", 80), task("b", 60)]);
   short.move(short.at(0), { at: 1160, dur: 30 });
   assert.equal(short.list().find((x) => x.pinned).dur, 30); // a length the user chose stays
+});
+
+test("a session that joined another part of its task on the way is as long as before when it returns", () => {
+  const p = planner(winter(), [task("a", 32), task("b", 53), task("c", 161), task("d", 208)]), before = p.see(), s = p.list().find((x) => x.itemId === "c");
+  const id = p.move(s, { at: 935 }).id, moved = () => p.list().find((x) => x.id === id);
+  assert.ok(moved().dur > s.dur, "it was joined with the part behind it");
+  const saved = S.normalize(JSON.parse(JSON.stringify(stateWith({ queue: [task("c", 161)], schedule: p.days }))));
+  assert.equal(slots(saved.schedule).find((x) => x.id === id).wish.home.dur, s.dur); // also after a reload
+  p.move({ id }, { at: s.at });
+  assert.deepEqual([p.see(), p.list().filter((x) => x.pinned).length], [before, 0]);
+  const own = p.move(p.list().find((x) => x.itemId === "c"), { at: 935, dur: 40 }).id; // a length the user chose is kept
+  p.move({ id: own }, { at: s.at });
+  assert.equal(p.list().find((x) => x.itemId === "c").dur, 40);
 });
 
 test("an event pushes work aside, and everything returns when the event is removed", () => {

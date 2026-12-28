@@ -9,7 +9,7 @@
  * A wish is where the user put a session: { date, at, dur, credit, before, home, own, keep, off, t }
  *   dur, credit  the length and the work it should have; the session itself is shorter while something cuts it off
  *   before       how much of its task (1x minutes) goes ahead of it
- *   home         { date, at } where the planner had it before the user moved it
+ *   home         { date, at, dur, credit } where the planner had it, and how long, before the user moved it
  *   own          the user chose the length too
  *   keep         pinned with the box, so it is never released by itself
  *   off          a day off was taken after it was put there
@@ -189,13 +189,14 @@ window.PlannerEngine = (function () {
   function wishHere(date, s, over) {
     return Object.assign({ date: date, at: s.at, dur: s.dur, credit: s.credit || 0, before: 0, home: { date: "", at: 0 }, own: true, keep: true, off: false, t: 0 }, over);
   }
-  /** Leaves a session to the planner again. */
   /** The current time in minutes from a date's midnight; last night's hours may still be running. */
   function clockOn(date, opts) {
     if (!opts.today || date > opts.today) return -Infinity;
     return date === opts.today ? opts.nowMin || 0 : date === addDays(opts.today, -1) ? (opts.nowMin || 0) + DAY : Infinity;
   }
+  /** Leaves a session to the planner again. */
   function release(s) { s.pinned = false; s.wish = null; }
+  function homeOf(date, s) { return { date: date, at: s.at, dur: s.dur, credit: s.credit || 0 }; }
   /** The same days with one session changed. Everything else is shared, so nobody may write to the result. */
   function changed(days, id, over) {
     return days.map(function (d) {
@@ -225,7 +226,10 @@ window.PlannerEngine = (function () {
     var s = f.slot, date = f.day.date, work = !s.done && queue.some(function (q) { return q.id === s.itemId; });
     if (work) {
       var old = s.pinned && (s.wish || wishHere(date, s)), sized = to.dur !== s.dur;
-      var base = old || { dur: s.dur, credit: s.credit, before: workBefore(days, date, s), home: { date: date, at: s.at }, own: false, keep: false };
+      var base = old || { dur: s.dur, credit: s.credit, before: workBefore(days, date, s), home: homeOf(date, s), own: false, keep: false };
+      if (!sized && !base.own && base.home.dur && to.date === base.home.date && Math.abs(to.at - base.home.at) < 5) {
+        base = Object.assign({}, base, { dur: base.home.dur, credit: base.home.credit }); // it may have joined another part of its task on the way
+      }
       s.wish = {
         date: to.date, at: to.at, dur: sized ? to.dur : base.dur, credit: sized ? to.credit || round2(to.dur * speedOf(rules, s.track)) : base.credit,
         before: base.before, home: base.home, own: sized || base.own, keep: base.keep, off: false, t: newest(days) + 1
@@ -685,7 +689,7 @@ window.PlannerEngine = (function () {
     toMin: toMin, fmtTime: fmtTime, parseDuration: parseDuration, fmtDuration: fmtDuration,
     isoToDate: isoToDate, dateToIso: dateToIso, addDays: addDays, isoWeekday: isoWeekday,
     dayPlan: dayPlan, speedOf: speedOf, blocksFor: blocksFor, prayerClash: prayerClash, inTheWay: inTheWay, sortSlots: sortSlots,
-    generateSchedule: generateSchedule, moveSession: moveSession, findSlot: findSlot, wishHere: wishHere, release: release, newest: newest, workBefore: workBefore,
+    generateSchedule: generateSchedule, moveSession: moveSession, findSlot: findSlot, wishHere: wishHere, homeOf: homeOf, release: release, newest: newest, workBefore: workBefore,
     missedSlots: missedSlots, lateItems: lateItems
   };
 })();
