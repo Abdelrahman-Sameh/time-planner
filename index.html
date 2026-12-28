@@ -166,19 +166,21 @@
     <div class="part" id="part-times" hidden>
     <div class="card">
       <h2>Your next two weeks</h2>
-      <p class="muted">The hours the plan really uses, after holidays and exceptions.</p>
+      <p class="muted">The hours the plan really uses. Tap a day to change only that day.</p>
       <div id="daysPreview" class="day-cells"></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Weekly hours</h2><select id="templateSelect" aria-label="Weekly hours template"></select></div>
+      <div class="card-head"><h2>Your usual week</h2><select id="templateSelect" aria-label="Weekly hours template"></select></div>
       <p id="weekSummary"></p>
-      <p class="muted">When you are free, and how much of that time to fill. An end time before the start runs past midnight.</p>
+      <p class="muted">When you are free, and how much of that time to fill. Tap a day to move it to that row. An end time before the start runs past midnight.</p>
       <div id="weekEditor"></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Holidays and exceptions</h2><button class="btn btn-sm" data-action="addException">Add</button></div>
-      <p class="muted">Dates with different hours, or none. Tap one to change it. If several match a day, the first one applies.</p>
-      <div id="exceptionEditor"></div>
+      <div class="card-head"><h2>Special times of the year</h2>
+        <div class="row"><button class="btn btn-sm" data-action="addLeave">Add annual leave</button><button class="btn btn-sm" data-action="addPeriod">Add another event</button></div></div>
+      <p class="muted">Leave, holidays and events, each with its own hours or none. Ramadan and the Eids are predicted every year. Tap one to change it.</p>
+      <div id="periodEditor"></div>
+      <div id="periodMissing" class="row"></div>
     </div>
     <div class="card" id="prayerCard">
       <h2>Prayer times</h2>
@@ -294,6 +296,24 @@
   <button data-tab="data"><svg aria-hidden="true"><use href="#i-data"/></svg>Data</button>
 </nav>
 
+<dialog id="dayDialog">
+  <form id="dayForm" method="dialog">
+    <h2 id="dayHeading"></h2>
+    <p id="dayNote" class="muted"></p>
+    <div class="grid">
+      <label class="field"><span>Free from</span><input type="time" id="dayStart" required /></label>
+      <label class="field"><span>Until</span><input type="time" id="dayEnd" required /></label>
+      <label class="field"><span>Plan up to</span><input type="text" id="dayBudget" required /></label>
+    </div>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save</button>
+      <button class="btn" value="off" id="dayOff" formnovalidate>Take the day off</button>
+      <button class="btn" value="usual" id="dayUsual" formnovalidate>Back to usual hours</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="slotDialog">
   <form id="slotForm" method="dialog">
     <h2 id="slotHeading"></h2>
@@ -304,8 +324,9 @@
       <label class="field"><span>Start</span><input type="time" id="slotStart" required /></label>
       <label class="field"><span>Length</span><input type="text" id="slotDur" required /></label>
     </div>
+    <p id="slotHint" class="hint" aria-live="polite"></p>
     <label class="field"><span>Comment</span><input type="text" id="slotComment" /></label>
-    <label class="check" id="slotPinField"><input type="checkbox" id="slotPin" /> Pinned: keep this time when the schedule changes</label>
+    <div class="place" id="slotPlace"><span id="slotPlaceText"></span><button class="btn btn-sm" value="pin" id="slotPin" formnovalidate></button></div>
     <div class="row dialog-actions">
       <button class="btn btn-primary" value="save">Save</button>
       <button class="btn" value="finish" id="slotFinish" formnovalidate>Finished now</button>
@@ -429,6 +450,7 @@
 <div id="toast" class="toast no-print" role="status"></div>
 
 <script src="frontend/prayer.js"></script>
+<script src="frontend/days.js"></script>
 <script src="frontend/routines.js"></script>
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>

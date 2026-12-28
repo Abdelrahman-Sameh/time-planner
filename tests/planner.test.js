@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 global.window = {};
 process.env.TZ = "Africa/Cairo"; // prayer times follow the device's time zone
 require("../frontend/prayer.js");
+require("../frontend/days.js");
+require("../frontend/sky.js");
 require("../frontend/routines.js");
 require("../frontend/scheduler.js");
 require("../frontend/store.js");
@@ -10,10 +12,10 @@ require("../frontend/adapt.js");
 require("../frontend/importer.js");
 require("../frontend/library.js");
 require("../frontend/autosave.js");
-const E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary, P = window.PlannerPrayer, R = window.PlannerRoutines, A = window.PlannerAdapt;
+const D = window.PlannerDays, E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary, P = window.PlannerPrayer, R = window.PlannerRoutines, A = window.PlannerAdapt;
 
 const MON = "2027-01-04";
-const rules = (over) => ({ ...S.defaultRules(MON), blocks: [], prayer: { ...P.defaults(), on: false }, maxChunk: 0, ...over });
+const rules = (over) => ({ ...S.defaultRules(MON), blocks: [], periods: [], prayer: { ...P.defaults(), on: false }, maxChunk: 0, ...over });
 const everyDay = (start, end, budget) => Array.from({ length: 7 }, () => ({ on: true, start, end, budget }));
 const task = (id, min1x, over) => ({ id, track: "A", title: id, min1x, note: "", priority: "normal", due: "", ...over });
 const slots = (days) => days.flatMap((d) => d.slots.map((s) => ({ ...s, date: d.date })));
@@ -26,9 +28,17 @@ test("parseDuration", () => {
   assert.equal(E.parseDuration("junk", 77), 77);
 });
 
-test("days off are skipped and exceptions override the week", () => {
-  const r = rules({ exceptions: [{ from: MON, to: MON, off: true, days: [], start: "09:00", end: "17:00", budget: 60 }] });
+test("days off are skipped, and one-day changes win over periods and the usual week", () => {
+  const r = rules({ days: { [MON]: { on: false, start: "09:00", end: "17:00", budget: 60 } } });
   assert.equal(E.generateSchedule(r, [task("a", 60)], []).days[0].date, "2027-01-05");
+  const leave = { id: "l", kind: "leave", name: "Annual leave", from: MON, to: "2027-01-14", hours: "own", week: everyDay("10:00", "20:00", 200), days: 0, first: {} };
+  const trip = { ...leave, id: "t", kind: "event", name: "Trip", from: "2027-01-06", to: "2027-01-07", hours: "off" };
+  const s = rules({ periods: [leave, trip], days: { "2027-01-07": { on: true, start: "20:00", end: "21:00", budget: 60, extra: true } } });
+  const see = (iso) => { const p = E.dayPlan(iso, s); return [p.on, p.start, p.budget, p.label, p.special]; };
+  assert.deepEqual(see(MON), [true, 600, 200, "Annual leave", true]);
+  assert.deepEqual(see("2027-01-06").filter((x, i) => i !== 1 && i !== 2), [false, "Trip", true]); // the shorter of two periods counts
+  assert.deepEqual(see("2027-01-07"), [true, 1200, 60, "Extra time", true]);
+  assert.deepEqual(see("2027-01-17"), [true, 540, 360, "", false]);
   const fri = E.generateSchedule(rules({ startDate: "2027-01-08" }), [task("a", 60)], []);
   assert.equal(fri.days[0].date, "2027-01-10"); // default week is Sunday to Thursday
 });
@@ -104,8 +114,8 @@ test("replanning moves missed work to now, keeps pinned slots and comments", () 
   first[0].slots.push({ id: "ev", itemId: "", track: "Event", title: "Dentist", note: "", at: 600, dur: 60, credit: 0, done: false, pinned: true, comment: "", mt: 0 });
   assert.equal(E.missedSlots(first, "2027-01-05", 0).length, 2);
   const out = slots(E.generateSchedule(rules(), q, first, { today: MON, nowMin: 542 }).days);
-  // 09:02 rounds up to 09:05; the 45m before the dentist is used, the rest of "a" follows it.
-  assert.deepEqual(out.map((s) => [s.title, s.at]), [["a (1/2)", 545], ["Dentist", 600], ["a (2/2)", 670], ["b", 705]]);
+  // 45 minutes are free before the dentist, but an hour stays in one piece when it can start right after.
+  assert.deepEqual(out.map((s) => [s.title, s.at]), [["Dentist", 600], ["a", 670], ["b", 740]]);
   assert.equal(out.find((s) => s.itemId === "a").comment, "remember");
 });
 
@@ -235,7 +245,7 @@ test("a pinned session gives way to prayer, an event does not, and no work is lo
   const day = { date: MON, slots: [pin("s", "a", 14 * 60 + 50, 60), pin("e", "", 17 * 60, 60)] };
   const out = slots(E.generateSchedule(r, [task("a", 200)], [day], { today: MON, nowMin: 0 }).days);
   const asr = P.forDate(MON, r.prayer).find((p) => p.key === "asr");
-  assert.equal(out.find((s) => s.id === "s").at, asr.end);
+  assert.equal(out.find((s) => s.id === "s").at, Math.ceil(asr.end / 5) * 5);
   assert.equal(out.find((s) => s.id === "e").at, 17 * 60);
   assert.equal(inPrayer(r, out.filter((s) => s.itemId)).length, 0);
   assert.equal(out.reduce((a, s) => a + s.credit, 0), 200);
@@ -256,48 +266,221 @@ test("older plans: fixed prayer blocks become calculated times and the schedule 
   old.rules.auto = false;
   old.rules.blocks = [{ id: "1", name: "Asr", start: "14:50", dur: 30, days: [] }, { id: "2", name: "Gym", start: "18:00", dur: 60, days: [] }];
   const s = S.normalize(old, MON);
-  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [6, ["Gym"], true, 30, true, true]);
+  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [7, ["Gym"], true, 30, true, true]);
   const bad = S.normalize({ ...stateWith({}), rules: { ...rules(), prayer: { lat: "x", method: "nope", times: { fajr: { dur: 0, shift: 999 } } } } }, MON).rules.prayer;
   assert.deepEqual([bad.on, bad.lat, bad.times.fajr.dur, bad.times.fajr.shift], [true, P.defaults().lat, 5, 120]);
 });
 
 const placed = (id, itemId, at, dur, over) => ({ id, itemId, track: "A", title: id, note: "", at, dur, credit: dur, done: false, pinned: true, comment: "", mt: 0, ...over });
+/** A plan with the buttons a person has: every change goes through the same functions as in the app. */
+const planner = (r, q, nowMin = 0, today = MON) => {
+  const p = {
+    days: [], opts: { today, nowMin, leaveMissed: true },
+    lay() { p.days = E.generateSchedule(r, q, p.days, p.opts).days; return p; },
+    list: () => slots(p.days),
+    see: () => p.list().map((s) => [s.itemId || s.title, s.date, s.at, s.dur]),
+    at: (n) => p.list()[n],
+    move(s, to) { const cur = p.list().find((x) => x.id === s.id); const out = E.moveSession(r, q, p.days, s.id, { date: cur.date, at: cur.at, dur: cur.dur, ...to }, p.opts); p.days = out.days; return out; },
+    event(at, dur, date = MON) { p.days = JSON.parse(JSON.stringify(p.days)); let d = p.days.find((x) => x.date === date); if (!d) p.days.push(d = { id: date, date, slots: [] }); d.slots.push(placed("ev" + at, "", at, dur, { credit: 0, title: "Event" })); return p.lay(); },
+    drop(id) { p.days = p.days.map((d) => ({ ...d, slots: d.slots.filter((s) => s.id !== id) })); return p.lay(); }
+  };
+  return p.lay();
+};
+const winter = (over) => rules({ prayer: praying(), week: everyDay("10:45", "22:45", 200), maxChunk: 90, minChunk: 25, ...over }); // five prayers cut the day into pieces
+
 test("moving the first session later moves the work after it too", () => {
-  const r = rules({ week: everyDay("10:30", "17:30", 210), maxChunk: 90 }), q = [task("video", 134), task("practice", 60), task("next", 300)];
-  const day = { date: MON, slots: [placed("m", "video", 13 * 60, 86, { lead: true })] };
-  const out = slots(E.generateSchedule(r, q, [day], { today: MON, nowMin: 0 }).days);
-  assert.equal(out[0].id, "m"); // the morning stays free
-  assert.deepEqual([...new Set(out.map((s) => s.itemId))], ["video", "practice", "next"]);
-  assert.equal(out.reduce((a, s) => a + s.credit, 0), 494);
+  const r = rules({ week: everyDay("10:00", "17:00", 200), maxChunk: 90 }), q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(r, q);
+  p.move(p.at(0), { at: 13 * 60 });
+  assert.deepEqual([p.at(0).itemId, p.at(0).at], ["video", 780]); // the morning stays free
+  assert.deepEqual([...new Set(p.list().map((s) => s.itemId))], ["video", "practice", "next"]);
+  assert.equal(p.list().reduce((a, s) => a + s.credit, 0), 494);
 });
 
 test("work before a moved session stays before it, and the wait lasts one day at most", () => {
   const r = rules({ week: everyDay("10:00", "18:00", 300) }), q = [task("a", 60), task("b", 60), task("c", 60)];
-  const at = (date, over) => slots(E.generateSchedule(r, q, [{ date, slots: [placed("m", "b", 15 * 60, 60, over)] }], { today: MON, nowMin: 0 }).days);
-  assert.deepEqual(at(MON, { lead: true }).map((s) => s.itemId), ["a", "b", "c"]);
-  const later = at("2027-01-08");
-  assert.deepEqual(later.map((s) => [s.itemId, s.date]), [["a", MON], ["c", MON], ["b", "2027-01-08"]]);
-  const shared = { ...r, mode: "balanced" }, other = [task("a", 60), task("z", 60, { track: "Z" })];
-  const mix = slots(E.generateSchedule(shared, other, [{ date: MON, slots: [placed("m", "a", 15 * 60, 60, { lead: true })] }], { today: MON, nowMin: 0 }).days);
-  assert.deepEqual(mix.map((s) => s.itemId), ["z", "a"]); // other categories may use the gap
+  const p = planner(r, q), b = p.at(1);
+  p.move(b, { at: 15 * 60 });
+  assert.deepEqual(p.list().map((s) => s.itemId), ["a", "b", "c"]);
+  p.move(p.at(1), { date: "2027-01-08", at: 15 * 60 });
+  assert.deepEqual(p.list().map((s) => [s.itemId, s.date]), [["a", MON], ["c", MON], ["b", "2027-01-08"]]);
+  const mix = planner({ ...r, mode: "balanced" }, [task("a", 60), task("z", 60, { track: "Z" })]);
+  mix.move(mix.at(0), { at: 15 * 60 });
+  assert.deepEqual(mix.list().map((s) => s.itemId), ["z", "a"]); // other categories may use the gap
 });
 
 test("moving a middle session later: earlier parts stay before it, later parts wait, also once one is finished", () => {
-  const r = rules({ week: everyDay("09:00", "19:00", 600), maxChunk: 60 }), q = [task("v", 180), task("p", 60)];
-  const moved = placed("m", "v", 15 * 60, 60, { lead: true, before: 60 });
-  const plan = (old, nowMin) => slots(E.generateSchedule(r, q, [{ date: MON, slots: old }], { today: MON, nowMin }).days);
-  const a = plan([moved], 0);
-  assert.deepEqual(a.map((s) => s.itemId), ["v", "v", "v", "p"]);
-  assert.equal(a.findIndex((s) => s.id === "m"), 1);
-  const b = plan([{ ...a[0], done: true }, moved], 11 * 60);
-  assert.equal(b.findIndex((s) => s.id === "m"), 1);
-  assert.equal(b.reduce((n, s) => n + s.credit, 0), 240);
+  const r = rules({ week: everyDay("09:00", "19:00", 600), maxChunk: 60 }), q = [task("v", 180), task("p", 60)], p = planner(r, q);
+  p.move(p.at(1), { at: 15 * 60 });
+  assert.deepEqual(p.list().map((s) => s.itemId), ["v", "v", "v", "p"]);
+  assert.equal(p.at(1).at, 900);
+  p.days[0].slots[0].done = true;
+  p.opts.nowMin = 11 * 60;
+  p.lay();
+  assert.equal(p.at(1).at, 900);
+  assert.ok(p.at(2).at > 900);
+  assert.equal(p.list().reduce((n, s) => n + s.credit, 0), 240);
 });
 
 test("extra work added later in the day does not hold up everything else", () => {
   const r = rules({ week: everyDay("09:00", "19:00", 600) }), q = [task("a", 60), task("b", 60)];
   const out = slots(E.generateSchedule(r, q, [{ date: MON, slots: [placed("m", "a", 17 * 60, 60)] }], { today: MON, nowMin: 0 }).days);
   assert.deepEqual(out.map((s) => [s.itemId, s.at]), [["b", 540], ["a", 1020]]);
+});
+
+test("moving a session and putting it back gives exactly the plan from before", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300), task("last", 75)];
+  for (const r of [winter(), winter({ mode: "balanced" }), winter({ breakMin: 0, maxChunk: 0 }), rules({ week: everyDay("21:00", "03:00", 100), maxChunk: 90 })]) {
+    const start = planner(r, q), before = start.see();
+    for (let i = 0; i < 6; i++) for (const by of [-90, -20, 5, 15, 40, 75, 150, 300]) for (const day of [0, 1, 3]) {
+      const p = planner(r, q), s = p.at(i);
+      if (s.at + by < 0) continue;
+      const moved = p.move(s, { date: E.addDays(s.date, day), at: s.at + by });
+      const again = p.list().find((x) => x.id === moved.id);
+      if (!again) continue; // no room left on that day at all
+      p.move(again, { date: s.date, at: s.at });
+      assert.deepEqual(p.see(), before, "session " + i + " by " + by + " min and " + day + " days");
+      assert.equal(p.list().filter((x) => x.pinned).length, 0);
+    }
+  }
+});
+
+test("a move counts even when another part of the same task was there, and one that changes nothing leaves no mark", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(winter(), q), before = p.see(), [one, two] = [p.at(0), p.at(1)];
+  assert.deepEqual([one.itemId, two.itemId], ["video", "video"]);
+  p.move(one, { at: two.at }); // the first part goes where the second is: the morning has to stay free
+  assert.ok(p.at(0).pinned && p.at(0).at === two.at && p.at(0).dur === one.dur, JSON.stringify(p.see().slice(0, 4)));
+  p.move(p.at(0), { at: one.at });
+  assert.deepEqual(p.see(), before);
+  for (const by of [5, 10]) { // it would run into Dhuhr by a few minutes, so it stays where it was
+    p.move(p.at(0), { at: one.at + by });
+    if (JSON.stringify(p.see()) === JSON.stringify(before)) assert.equal(p.list().filter((s) => s.pinned).length, 0, "by " + by);
+    p.move(p.at(0), { at: one.at, dur: one.dur });
+    assert.deepEqual([p.see(), p.list().filter((s) => s.pinned).length], [before, 0], "back from " + by);
+  }
+});
+
+test("several moved sessions can be put back in any order", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300)], before = planner(winter(), q).see();
+  for (const places of [[765, 1165, 1260], [1165, 1240, 1320], [1300, 765, 940]]) for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    const p = planner(winter(), q), home = [0, 1, 2].map((i) => p.at(i)), ids = home.map((s) => s.id);
+    places.forEach((at, i) => { ids[i] = p.move({ id: ids[i] }, { at }).id; });
+    assert.equal(p.list().filter((s) => s.pinned).length, 3);
+    order.forEach((i) => { ids[i] = p.move({ id: ids[i] }, { date: home[i].date, at: home[i].at }).id; });
+    assert.deepEqual(p.see(), before, places + " put back in the order " + order);
+  }
+});
+
+test("random changes taken back step by step always give the plan from before", () => {
+  let z = 5;
+  const rnd = (n) => { z = (z * 1103515245 + 12345) & 0x7fffffff; return (z >> 8) % n; };
+  for (let k = 0; k < 120; k++) {
+    const q = Array.from({ length: 2 + rnd(5) }, (_, i) => task("t" + i, 20 + rnd(230)));
+    const r = [winter(), winter({ maxChunk: 0 }), rules({ week: everyDay("09:00", "18:00", 240), maxChunk: 90, minChunk: 25 }), winter({ mode: "balanced" })][k % 4];
+    const p = planner(r, q), before = p.see(), done = [];
+    for (let i = 1 + rnd(2); i; i--) {
+      const s = p.at(rnd(Math.min(6, p.list().length)));
+      const m = p.move(s, { date: E.addDays(s.date, rnd(3) ? 0 : 1), at: Math.max(0, Math.min(1420, s.at + 5 * (rnd(100) - 40))) });
+      if (!p.list().some((x) => x.id === m.id)) break;
+      done.unshift({ id: m.id, to: { date: s.date, at: s.at } });
+    }
+    done.forEach((d) => p.move({ id: d.id }, d.to));
+    assert.deepEqual([p.see(), p.list().filter((s) => s.pinned).length], [before, 0], "try " + k + ": " + JSON.stringify([r.mode, q.map((x) => x.min1x), done]));
+  }
+});
+
+test("work cut off a session the user moved comes back to it, unless the user set its length", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(winter(), q), [one, , three] = [p.at(0), p.at(1), p.at(2)], of = (id) => p.list().filter((s) => s.itemId === id);
+  const first = p.move(one, { at: 1165 }).id; // everything waits for it, and "practice" no longer fits in the evening
+  assert.equal(of("practice").length, 2);
+  const piece = p.move(of("practice")[0], { at: 1325 }).id; // the user moves one of its pieces
+  p.move({ id: first }, { at: one.at }); // puts the first session back
+  const now = p.move({ id: piece }, { at: three.at }); // and the piece to where the whole session was
+  assert.deepEqual(of("practice").map((s) => [s.at, s.dur, s.pinned]), [[three.at, 60, false]]);
+  assert.ok(now.id);
+  // Two halves around a prayer: moving the second one leaves the first where it is
+  const two = planner(winter(), [task("a", 100), task("b", 30)]), half = two.list().filter((s) => s.itemId === "a");
+  assert.equal(half.length, 2);
+  two.move(half[1], { at: 1165 });
+  assert.deepEqual(two.list().filter((s) => s.itemId === "a").map((s) => [s.at, s.dur]), [[half[0].at, half[0].dur], [1165, half[1].dur]]);
+  const short = planner(winter(), [task("a", 80), task("b", 60)]);
+  short.move(short.at(0), { at: 1160, dur: 30 });
+  assert.equal(short.list().find((x) => x.pinned).dur, 30); // a length the user chose stays
+});
+
+test("an event pushes work aside, and everything returns when the event is removed", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(winter(), q), auto = JSON.stringify(p.see());
+  p.event(12 * 60 + 50, 60);
+  assert.notEqual(JSON.stringify(p.see()), auto);
+  assert.ok(p.list().filter((s) => s.itemId).every((s) => s.date !== MON || s.at >= 830 || s.at + s.dur <= 770));
+  assert.equal(JSON.stringify(p.drop("ev770").see()), auto);
+  // The same for a session the user had moved: it makes room and comes back to where it was put.
+  const m = p.move(p.at(1), { at: 19 * 60 + 30 }), own = JSON.stringify(p.see());
+  p.event(19 * 60, 120);
+  assert.ok(p.list().filter((s) => s.itemId && s.date === MON).every((s) => s.at >= 1260 || s.at + s.dur <= 1140));
+  assert.equal(JSON.stringify(p.drop("ev1140").see()), own);
+  p.event(11 * 60, 750); // the whole day is taken
+  assert.equal(p.list().filter((s) => s.itemId && s.date === MON).length, 0);
+  assert.equal(p.list().reduce((n, s) => n + s.credit, 0), 494);
+  assert.equal(JSON.stringify(p.drop("ev660").see()), own);
+  assert.ok(m.id);
+});
+
+test("a longer or shorter session can be set back to its old length", () => {
+  const q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(winter(), q), before = p.see();
+  for (const dur of [25, 45, 100, 240]) {
+    const s = p.at(1), out = p.move(s, { dur });
+    assert.equal(p.list().reduce((n, x) => n + x.credit, 0), 494);
+    p.move({ id: out.id }, { dur: s.dur });
+    assert.deepEqual(p.see(), before, "length " + dur);
+  }
+});
+
+test("a moved session never crosses a prayer, and is not cut into scraps", () => {
+  const r = winter(), q = [task("a", 75), task("b", 200)], asr = P.forDate(MON, r.prayer).find((x) => x.key === "asr");
+  const put = (at) => { const p = planner(r, q); p.move(p.list().find((s) => s.itemId === "a"), { at }); return p.list().filter((s) => s.itemId === "a").map((s) => [s.at, s.dur]); };
+  assert.deepEqual(put(asr.start - 75), [[asr.start - 75, 75]]);
+  assert.deepEqual(put(asr.start - 65), [[Math.floor((asr.start - 75) / 5) * 5, 75]]); // starts a few minutes earlier instead of leaving 10
+  assert.deepEqual(put(asr.start - 40), [[asr.start - 40, 40], [Math.ceil(asr.end / 5) * 5, 35]]); // enough on both sides
+  assert.deepEqual(put(asr.start - 10), [[Math.ceil(asr.end / 5) * 5, 75]]);
+  assert.deepEqual(put(asr.start + 20), [[Math.ceil(asr.end / 5) * 5, 75]]);
+});
+
+test("two moved sessions that meet: the newest keeps its time, the other returns when it can", () => {
+  const r = rules({ week: everyDay("09:00", "19:00", 600), maxChunk: 60 }), q = [task("a", 60), task("b", 60), task("c", 60)], p = planner(r, q);
+  const a = p.move(p.at(0), { at: 900 }).id, c = p.move(p.list().find((s) => s.itemId === "c"), { at: 910 }).id, where = () => p.list().filter((s) => s.pinned).map((s) => [s.itemId, s.at]);
+  assert.deepEqual(where(), [["c", 910], ["a", 980]]);
+  p.move({ id: c }, { at: 1080 });
+  assert.deepEqual(where(), [["a", 900], ["c", 1080]]);
+  assert.ok(a);
+});
+
+test("sessions stay whole when the day has room for that, and are only split when it helps", () => {
+  const see = (r, q) => slots(E.generateSchedule(r, q, []).days).map((s) => [s.itemId, s.at, s.dur]);
+  // 09:00-10:00 and 10:40-14:00 are free: 90 minutes wait for the longer stretch, 100 use both
+  const r = rules({ week: everyDay("09:00", "14:00", 180), maxChunk: 90, blocks: [{ name: "x", start: "10:00", dur: 40, days: [] }] });
+  assert.deepEqual(see(r, [task("a", 75), task("b", 60)]), [["a", 640, 75], ["b", 725, 60]]);
+  assert.deepEqual(see(r, [task("a", 150)]), [["a", 540, 60], ["a", 640, 90]]);
+  // No waiting for hours just to keep one session whole
+  const gaps = [{ name: "x", start: "09:50", dur: 40, days: [] }, { name: "y", start: "11:10", dur: 410, days: [] }];
+  assert.deepEqual(see(rules({ week: everyDay("09:00", "20:00", 75), blocks: gaps }), [task("a", 75)]), [["a", 540, 50], ["a", 630, 25]]);
+  const all = see(winter(), Array.from({ length: 40 }, (_, i) => task("t" + i, 30 + (i * 37) % 160)));
+  assert.ok(all.every(([id, , dur]) => dur >= 25), JSON.stringify(all.filter((x) => x[2] < 25)));
+  assert.ok(all.every(([, at]) => at % 5 === 0)); // and they start on 5-minute marks
+});
+
+test("what was missed earlier today stays where it was until the user says what to do with it", () => {
+  const r = rules({ week: everyDay("09:00", "19:00", 600), maxChunk: 60 }), q = [task("a", 60), task("b", 60), task("c", 60)], p = planner(r, q), before = p.see();
+  p.opts.nowMin = 11 * 60 + 30; // "a" is over, "b" is running now... and nothing is ticked
+  assert.deepEqual(p.lay().see(), before);
+  assert.deepEqual(p.event(18 * 60, 30).see().slice(0, 3), before);
+  assert.deepEqual(slots(E.generateSchedule(r, q, p.days, { today: MON, nowMin: 690 }).days).filter((s) => s.itemId === "a").map((s) => s.at >= 690), [true]); // Reschedule
+});
+
+test("a session moved to a time that is over waits there for a tick, and still knows its place", () => {
+  const q = [task("a", 60), task("b", 60)], p = planner(rules({ week: everyDay("08:00", "18:00", 600) }), q, 10 * 60), before = p.see(), id = p.move(p.at(1), { at: 8 * 60 }).id;
+  assert.deepEqual(p.list().filter((s) => s.itemId === "b").map((s) => [s.at, s.pinned]), [[480, true]]);
+  p.move({ id }, { at: before[1][2] });
+  assert.deepEqual([p.see(), p.list().filter((s) => s.pinned).length], [before, 0]);
 });
 
 test("the session in progress stays when something else changes, unless an event takes its time", () => {
@@ -323,7 +506,85 @@ test("a moved session that is missed is reported, gives way to events and goes w
   const plan = (queue, list) => slots(E.generateSchedule(r, queue, [{ date: MON, slots: list }], { today: MON, nowMin: 0 }).days);
   assert.equal(plan([], [pin]).length, 0);
   const out = plan(q, [pin, placed("e", "", 630, 60, { credit: 0 })]);
-  assert.deepEqual(out.map((s) => [s.itemId, s.at]), [["a", 540], ["", 630]]);
+  assert.deepEqual(out.map((s) => [s.itemId, s.at]), [["", 630], ["a", 700]]); // right after it
+});
+
+test("Ramadan and the Eids are found for every year, and can be corrected by a day", () => {
+  const r = rules({ periods: S.defaultRules(MON).periods }), on = (iso, x = r) => (D.periodOn(iso, x) || {}).kind || "";
+  // Umm al-Qura calendar: 1 Ramadan 1448, 1 Shawwal 1448, 9 Dhu al-Hijjah 1448
+  assert.deepEqual(["2027-02-07", "2027-02-08", "2027-03-08", "2027-03-09", "2027-03-11", "2027-03-12"].map((d) => on(d)), ["", "ramadan", "ramadan", "fitr", "fitr", ""]);
+  assert.deepEqual(["2027-05-14", "2027-05-15", "2027-05-19", "2027-05-20"].map((d) => on(d)), ["", "adha", "adha", ""]);
+  assert.deepEqual(["2030-01-05", "2030-12-26"].map((d) => on(d)), ["ramadan", "ramadan"]); // twice in one year
+  assert.deepEqual([E.dayPlan("2027-03-09", r).on, E.dayPlan("2027-02-08", r).on, E.dayPlan("2027-02-08", r).label], [false, true, "Ramadan"]);
+  assert.deepEqual(D.dates(r.periods.find((p) => p.kind === "ramadan"), r, "2027-01-04"), { from: "2027-02-08", to: "2027-03-08", year: 1448 });
+  assert.equal(D.dates(r.periods.find((p) => p.kind === "ramadan"), r, "2027-03-20").from, "2028-01-28");
+  const seen = { ...r, periods: r.periods.map((p) => ({ ...p, first: p.kind === "ramadan" ? { 1448: "2027-02-09" } : p.kind === "fitr" ? { 1448: "2027-03-10" } : {} })) };
+  assert.deepEqual(["2027-02-08", "2027-02-09", "2027-03-09", "2027-03-10", "2028-01-28"].map((d) => on(d, seen)), ["", "ramadan", "ramadan", "fitr", "ramadan"]);
+  for (let y = 1447; y < 1478; y++) { const x = D.dates(r.periods[0], r, D.YEARS.find((v) => v[0] === y)[1]), n = Math.round((E.isoToDate(x.to) - E.isoToDate(x.from)) / 864e5) + 1; assert.ok(n === 29 || n === 30, y + ": " + n); }
+});
+
+test("the sky follows the real day: dark at night, sunset at Maghrib, also past midnight and in other places", () => {
+  const Y = window.PlannerSky, sun = P.sun("2027-01-04", CAIRO, 120);
+  assert.ok(Math.abs(sun.rise - E.toMin("06:51")) <= 2, E.fmtTime(sun.rise)); // aladhan.com
+  for (const [iso, set] of [["2027-01-04", CAIRO], ["2027-06-21", CAIRO], ["2027-06-21", { lat: 51.5, lng: -0.13, method: "mwl" }]]) {
+    const s = Y.stops(iso, set);
+    assert.ok(s.every((x, i) => !i || x[0] > s[i - 1][0]), JSON.stringify(s.map((x) => Math.round(x[0]))));
+  }
+  assert.match(Y.gradient(MON, CAIRO, 300, 1440), /^linear-gradient\(90deg,#[0-9a-f]{6} -?[\d.]+%(,#[0-9a-f]{6} -?[\d.]+%)+\)$/);
+  assert.ok(Y.gradient(MON, CAIRO, 1320, 1740, "180deg").split(",").length > 15); // a night needs the next morning too
+  assert.deepEqual([Y.light(MON, CAIRO, sun.dhuhr).day, Y.light(MON, CAIRO, 1400).day, Y.light(MON, CAIRO, 1440 + 720).day], [true, false, true]);
+  assert.ok(Y.light(MON, CAIRO, sun.dhuhr).height > 0.98 && Y.light(MON, CAIRO, sun.rise).height < 0.01);
+});
+
+test("in Ramadan there is time for suhoor, iftar and Taraweeh", () => {
+  const r = rules({ prayer: praying(), periods: S.defaultRules(MON).periods }), at = (iso) => Object.fromEntries(E.blocksFor(iso, r).filter((b) => b.prayer && b.sameDay).map((b) => [b.name, b.end - b.start]));
+  assert.deepEqual(at("2027-02-04"), { Fajr: 45, Dhuhr: 45, Asr: 45, Maghrib: 45, Isha: 45 });
+  assert.deepEqual(at("2027-02-09"), { "Suhoor and Fajr": 90, Dhuhr: 45, Asr: 45, "Maghrib and iftar": 75, "Isha and Taraweeh": 120 });
+  r.periods = [];
+  assert.equal(at("2027-02-09").Isha, 45);
+});
+
+test("weekdays with the same hours are shown as one row", () => {
+  const w = everyDay("20:00", "23:00", 100);
+  w[5] = { on: true, start: "13:00", end: "18:00", budget: 150 };
+  w[6] = { ...w[5], on: false };
+  assert.deepEqual(D.groups(w, 0).map((g) => [D.spell(g.days, 0), g.start]), [["Sun–Thu", "20:00"], ["Fri", "13:00"]]);
+  assert.deepEqual([[0, 1, 2, 3, 4, 5, 6], [5, 6], [0, 2, 3, 4], [6, 0, 1]].map((d) => D.spell(d, 6)), ["Every day", "Fri, Sat", "Sun, Tue–Thu", "Sat–Mon"]);
+});
+
+test("version 6 plans: split-up entries become one period each, with the same hours on every day", () => {
+  const old = stateWith({ version: 6, schedule: [{ date: MON, slots: [{ id: "m", itemId: "a", track: "A", title: "a", at: 600, dur: 60, credit: 60, pinned: true, lead: true, before: 30 }, { id: "e", itemId: "", title: "Dentist", at: 700, dur: 30, pinned: true }] }], queue: [task("a", 200)] });
+  const x = (name, from, to, days, start, end, budget, off) => ({ id: name, name, from, to, days, start, end, budget, off: !!off });
+  delete old.rules.periods;
+  old.rules.week = everyDay("20:00", "01:00", 100);
+  old.rules.exceptions = [
+    x("Extra time", "2027-01-05", "2027-01-05", [], "20:00", "02:00", 160), x("Day off", "2027-01-06", "2027-01-06", [], "09:00", "17:00", 0, true),
+    x("Vacation (Friday)", "2027-01-03", "2027-01-16", [5], "13:00", "21:00", 180), x("Vacation", "2027-01-03", "2027-01-16", [], "10:00", "21:00", 180),
+    x("Ramadan, Friday (expected)", "2027-02-08", "2027-03-08", [5], "13:00", "21:00", 90), x("Ramadan, Saturday (expected)", "2027-02-08", "2027-03-08", [6], "10:00", "21:00", 150), x("Ramadan, after Taraweeh (expected)", "2027-02-08", "2027-03-08", [], "21:00", "01:00", 45),
+    x("Eid al-Fitr (expected)", "2027-03-09", "2027-03-12", [], "09:00", "17:00", 0, true), x("Exam week", "2027-04-01", "2027-04-07", [0, 1], "18:00", "20:00", 60)];
+  const was = (iso) => { const e = old.rules.exceptions.find((v) => iso >= v.from && iso <= v.to && (!v.days.length || v.days.includes(E.isoWeekday(iso)))) || old.rules.week[E.isoWeekday(iso)]; return e.off ? "off" : [e.start, e.end, e.budget].join(); };
+  const s = S.normalize(old, MON), r = s.rules;
+  assert.equal(s.version, 7);
+  assert.deepEqual(r.periods.map((p) => [p.name, p.kind, p.hours]), [["Annual leave", "leave", "own"], ["Ramadan", "ramadan", "own"], ["Eid al-Fitr", "fitr", "off"], ["Exam week", "event", "own"], ["Arafah and Eid al-Adha", "adha", "off"]]);
+  for (let d = MON, i = 0; i < 125; i++, d = E.addDays(d, 1)) { const p = E.dayPlan(d, r); assert.equal(p.on ? [E.fmtTime(p.start), E.fmtTime(p.end), p.budget].join() : "off", was(d), d); }
+  assert.deepEqual([E.dayPlan("2027-01-05", r).label, E.dayPlan("2027-01-06", r).label], ["Extra time", "Day off"]);
+  const [m, e] = s.schedule[0].slots;
+  assert.deepEqual([m.wish.at, m.wish.before, m.wish.home.date, m.wish.own, e.wish], [600, 30, MON, true, null]);
+  assert.deepEqual(S.normalize(JSON.parse(JSON.stringify(s)), MON), s); // stable once converted
+});
+
+test("a day off moves placed sessions away, and they return when it is taken back", () => {
+  const r = rules({ week: everyDay("09:00", "19:00", 600), days: {} }), q = [task("a", 60), task("b", 60)], p = planner(r, q);
+  p.move(p.at(1), { at: 900 });
+  const own = p.see();
+  p.days[0].slots.forEach((s) => { if (s.wish) s.wish.off = true; }); // what the button does
+  r.days[MON] = { on: false, start: "09:00", end: "19:00", budget: 0 };
+  assert.ok(p.lay().list().every((s) => s.date !== MON));
+  delete r.days[MON];
+  assert.deepEqual(p.lay().see(), own);
+  r.days[MON] = { on: false, start: "09:00", end: "19:00", budget: 0 };
+  p.lay().move(p.at(0), { date: MON, at: 660 }); // put there on purpose, day off or not
+  assert.deepEqual([p.at(0).date, p.at(0).at], [MON, 660]);
 });
 
 const routine = (over) => S.newRoutine({ title: "r", from: "2026-01-01", ...over });
@@ -390,7 +651,7 @@ test("version 5 plans gain routines without losing anything, and bad routines ar
   const old = { ...S.emptyState(MON), version: 5, queue: [S.newTask({ title: "x", min1x: 60 })] };
   delete old.history; delete old.rules.routines; delete old.rules.learn;
   const n = S.normalize(old, MON);
-  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [6, 1, [], true, {}]);
+  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [7, 1, [], true, {}]);
   n.rules.routines = [{ id: "a", repeat: "junk", dur: "x", when: "noon", log: { bad: 1, [MON]: { v: 5 } } }, { id: "a" }];
   const f = S.normalize(n, MON).rules.routines;
   assert.deepEqual([f[0].repeat, f[0].dur, f[0].when, f[0].log[MON].v], ["days", 30, "any", 1]);
@@ -547,7 +808,7 @@ test("v1 plans migrate with progress, rules and manual sprints", () => {
 
 test("version 2 plans migrate and keep their settings", () => {
   const n = S.normalize({ version: 2, planId: "k", rev: 4, rules: { name: "Mine" }, queue: [{ id: "a", title: "A", min1x: 60 }], schedule: [] }, MON);
-  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [6, "k", 4, "Mine", true, "task", ""]);
+  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [7, "k", 4, "Mine", true, "task", ""]);
 });
 
 const ctx = (over) => ({ rules: S.defaultRules(MON), today: MON, ...over });

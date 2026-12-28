@@ -2,11 +2,25 @@
  *
  * Times inside a day are minutes from that day's midnight ("at") and may exceed 1440
  * when a working window runs past midnight. Weekdays are 0 = Sunday .. 6 = Saturday.
+ *
+ * The plan is worked out from tasks, rules and wishes, never from how it happened to look before. That is what makes
+ * every change reversible: take the change back and the old plan returns.
+ *
+ * A wish is where the user put a session: { date, at, dur, credit, before, home, own, keep, off, t }
+ *   dur, credit  the length and the work it should have; the session itself is shorter while something cuts it off
+ *   before       how much of its task (1x minutes) goes ahead of it
+ *   home         { date, at } where the planner had it before the user moved it
+ *   own          the user chose the length too
+ *   keep         pinned with the box, so it is never released by itself
+ *   off          a day off was taken after it was put there
+ *   t            order of the wishes: where two meet, the newest wins
  */
 window.PlannerEngine = (function () {
   var DAY = 1440;
   var MAX_DAYS = 1095; // stop looking for free time after three years
   var DONE_EPSILON = 3; // leftover 1x minutes that are only rounding noise
+  // What a day is worth, in minutes of planned work: keeping a session whole, and finishing a minute earlier.
+  var SPLIT_COST = 15, LATE_COST = 0.1, MAX_TRIES = 32;
 
   function toMin(hhmm) {
     var p = String(hhmm || "00:00").split(":");
@@ -62,26 +76,7 @@ window.PlannerEngine = (function () {
     return !Array.isArray(days) || days.length === 0 || days.indexOf(weekday) !== -1;
   }
 
-  /** Working window for a date: the first matching exception wins, otherwise the weekly pattern. */
-  function dayPlan(iso, rules) {
-    var wd = isoWeekday(iso);
-    var src = null, label = "";
-    (rules.exceptions || []).some(function (x) {
-      if (iso < x.from || iso > x.to || !appliesOn(x.days, wd)) return false;
-      src = { on: !x.off, start: x.start, end: x.end, budget: x.budget };
-      label = x.name || "";
-      return true;
-    });
-    if (!src) src = rules.week[wd];
-    var start = toMin(src.start), end = toMin(src.end), budget = src.budget, special = src !== rules.week[wd];
-    if (end <= start) end += DAY;
-    if (!special && rules.load) budget = Math.round(budget * rules.load[wd] / 5) * 5; // learned, see adapt.js
-    if (src.on && rules.boost && rules.boost.mins > 0 && iso <= rules.boost.until) { // extra time to meet a due date
-      budget += rules.boost.mins;
-      end = Math.min(start + DAY - 1, end + rules.boost.mins);
-    }
-    return { on: !!src.on, start: start, end: end, budget: budget, label: label, special: special };
-  }
+  function dayPlan(iso, rules) { return window.PlannerDays.dayPlan(iso, rules); }
 
   /** Minutes of estimated work done per minute of a category's sessions: the general pace, corrected by what was learned. */
   function speedOf(rules, track) {
@@ -93,7 +88,7 @@ window.PlannerEngine = (function () {
     var out = [];
     [-1, 0, 1].forEach(function (off) {
       var day = addDays(iso, off), wd = isoWeekday(day);
-      window.PlannerPrayer.forDate(day, rules.prayer).forEach(function (p) {
+      window.PlannerPrayer.forDate(day, rules.prayer, window.PlannerDays.isRamadan(day, rules)).forEach(function (p) {
         out.push({ name: p.name, start: p.start + off * DAY, end: p.end + off * DAY, sameDay: off === 0, prayer: true });
       });
       window.PlannerRoutines.busy(day, rules).forEach(function (x) {
@@ -113,18 +108,31 @@ window.PlannerEngine = (function () {
     return blocksFor(iso, rules).find(function (b) { return b.prayer && at < b.end && at + dur > b.start; });
   }
 
+  function round2(x) { return Math.round(x * 100) / 100; }
+  function up5(t) { return Math.ceil(t / 5) * 5; }
+  function down5(t) { return Math.floor(t / 5) * 5; }
+  function copy(x) { return JSON.parse(JSON.stringify(x || [])); }
+  /** The first thing a session at this time would run into, or undefined. */
+  function hit(busy, at, dur) {
+    return busy.reduce(function (first, b) { return at < b.end && at + dur > b.start && (!first || b.start < first.start) ? b : first; }, undefined);
+  }
+
   /**
-   * Moves a session out of prayer times: to the end of the prayer it starts in, and cut short before the next one.
-   * `others` are more busy stretches to stay clear of, as { start, end }.
+   * The next free place from where the user wants a session. It starts at that time if it can, and ends where the next
+   * thing begins; the rest is planned after it. Only when that would leave a piece shorter than `min` does it start a
+   * few minutes earlier, or after what is in the way. Returns { at, dur }, or null if nothing is free from lo to hi.
    */
-  function fitAroundPrayers(iso, at, dur, rules, others) {
-    var prayers = blocksFor(iso, rules).filter(function (b) { return b.prayer; }).concat(others || []);
-    for (var i = 0; i <= prayers.length; i++) {
-      var free = nextFree(at, Infinity, prayers);
-      if (free.end - free.start >= Math.min(dur, 15)) return { at: free.start, dur: Math.min(dur, free.end - free.start) };
-      at = free.end;
+  function fitNear(at, dur, busy, min, lo, hi) {
+    min = Math.min(min, dur);
+    for (var free = nextFree(at, hi, busy); free; free = nextFree(free.end, hi, busy)) {
+      var start = free.start === at ? at : up5(free.start), room = free.end - start, rest = dur - room;
+      if (rest <= 0) return { at: start, dur: dur };
+      var early = down5(free.end - dur);
+      if (start === at && (rest < min || (room < min && rest <= min)) && early >= lo && !hit(busy, early, at - early)) return { at: early, dur: dur };
+      if (room >= min && rest >= min) return { at: start, dur: room };
+      if (room >= min && dur - min >= min) return { at: start, dur: down5(dur - min) };
     }
-    return { at: at, dur: dur };
+    return null;
   }
 
   function slotsAround(iso, slotsByDate, gap) {
@@ -152,73 +160,294 @@ window.PlannerEngine = (function () {
     return { start: cursor, end: limit };
   }
 
+  /** The same on a 5-minute mark, where the planner starts its sessions. */
+  function freeFrom(cursor, end, busy) {
+    for (var f = nextFree(cursor, end, busy); f; f = nextFree(f.end, end, busy)) {
+      f.start = up5(f.start);
+      if (f.start < f.end) return f;
+    }
+    return null;
+  }
+  /** The longest free stretch from `cursor` on. */
+  function longest(cursor, end, busy) {
+    var most = 0;
+    for (var f = freeFrom(cursor, end, busy); f; f = freeFrom(f.end, end, busy)) most = Math.max(most, f.end - f.start);
+    return most;
+  }
+
   function rank(item) { return item.priority === "high" ? 0 : item.priority === "low" ? 2 : 1; }
+
+  // --- Sessions the user has placed ---
+  function findSlot(days, id) {
+    for (var i = 0; i < days.length; i++) {
+      var s = days[i].slots.find(function (x) { return x.id === id; });
+      if (s) return { day: days[i], slot: s };
+    }
+    return null;
+  }
+  /** The wish that keeps a session where it is now. */
+  function wishHere(date, s, over) {
+    return Object.assign({ date: date, at: s.at, dur: s.dur, credit: s.credit || 0, before: 0, home: { date: "", at: 0 }, own: true, keep: true, off: false, t: 0 }, over);
+  }
+  /** Leaves a session to the planner again. */
+  /** The current time in minutes from a date's midnight; last night's hours may still be running. */
+  function clockOn(date, opts) {
+    if (!opts.today || date > opts.today) return -Infinity;
+    return date === opts.today ? opts.nowMin || 0 : date === addDays(opts.today, -1) ? (opts.nowMin || 0) + DAY : Infinity;
+  }
+  function release(s) { s.pinned = false; s.wish = null; }
+  /** The same days with one session changed. Everything else is shared, so nobody may write to the result. */
+  function changed(days, id, over) {
+    return days.map(function (d) {
+      return d.slots.some(function (s) { return s.id === id; }) ?
+        Object.assign({}, d, { slots: d.slots.map(function (s) { return s.id === id ? Object.assign({}, s, over) : s; }) }) : d;
+    });
+  }
+  function newest(days) {
+    return days.reduce(function (a, d) { return d.slots.reduce(function (b, s) { return s.wish ? Math.max(b, s.wish.t) : b; }, a); }, 0);
+  }
+  /** How much of its task (1x minutes) is done or planned before a session. */
+  function workBefore(days, date, s) {
+    return days.reduce(function (a, d) {
+      return d.slots.reduce(function (b, x) {
+        return b + (x.itemId === s.itemId && x.id !== s.id && (x.done || d.date < date || (d.date === date && x.at < s.at)) ? x.credit || 0 : 0);
+      }, a);
+    }, 0);
+  }
+
+  /**
+   * Puts a session where the user wants it, and lays out the rest around it. `to`: { date, at, dur }, and `credit` if the
+   * same work is to take longer. Returns generateSchedule()'s result plus the id the session has now.
+   */
+  function moveSession(rules, queue, schedule, id, to, opts) {
+    var days = copy(schedule), f = findSlot(days, id);
+    if (!f) return null;
+    var s = f.slot, date = f.day.date, work = !s.done && queue.some(function (q) { return q.id === s.itemId; });
+    if (work) {
+      var old = s.pinned && (s.wish || wishHere(date, s)), sized = to.dur !== s.dur;
+      var base = old || { dur: s.dur, credit: s.credit, before: workBefore(days, date, s), home: { date: date, at: s.at }, own: false, keep: false };
+      s.wish = {
+        date: to.date, at: to.at, dur: sized ? to.dur : base.dur, credit: sized ? to.credit || round2(to.dur * speedOf(rules, s.track)) : base.credit,
+        before: base.before, home: base.home, own: sized || base.own, keep: base.keep, off: false, t: newest(days) + 1
+      };
+      s.pinned = true;
+      s.credit = s.wish.credit;
+    }
+    s.at = to.at;
+    s.dur = work ? s.wish.dur : to.dur;
+    f.day.slots.splice(f.day.slots.indexOf(s), 1);
+    var day = days.find(function (d) { return d.date === to.date; });
+    if (!day) days.push(day = { id: to.date, date: to.date, slots: [] });
+    day.slots.push(s);
+    return generateSchedule(rules, queue, days, Object.assign({}, opts, { moved: work ? id : "" }));
+  }
+
+  /** Busy time that a session at a chosen place has to respect: prayers for work, and whatever is in `list`. */
+  function prayersOf(date, rules) { return blocksFor(date, rules).filter(function (b) { return b.prayer; }); }
+
+  /**
+   * What is in the way when the user puts a session somewhere: { name, start, end } or undefined. Work gives way to
+   * prayers, events and finished sessions. An event keeps its time, but it is worth saying that it covers a prayer.
+   */
+  function inTheWay(rules, schedule, id, date, at, dur, isWork) {
+    var taken = prayersOf(date, rules);
+    if (isWork) [-1, 0, 1].forEach(function (off) {
+      var day = (schedule || []).find(function (d) { return d.date === addDays(date, off); });
+      if (day) day.slots.forEach(function (s) {
+        if (s.id !== id && (s.done || !s.itemId)) taken.push({ name: s.title, start: s.at + off * DAY, end: s.at + s.dur + off * DAY });
+      });
+    });
+    return hit(taken, at, dur);
+  }
 
   /**
    * Builds (or rebuilds) the schedule.
-   * Finished and pinned slots of `oldSchedule` stay exactly where they are and count towards their task, except
-   * that a pinned session gives way to prayer times and events. So does the session in progress, if it still fits.
-   * Everything else is laid out again from `opts.today` / `opts.nowMin` onwards.
-   * Returns { days, unscheduled: [{ id, title, mins }] }.
+   * - Finished sessions and events stay exactly where they are. So does the session that is running, if it still fits.
+   * - Sessions the user has placed go to their wish, or to the nearest free time while something is in the way.
+   * - Everything else is laid out from `opts.today` / `opts.nowMin` onwards.
+   * opts.leaveMissed: today's sessions that are over but not ticked stay too, until the user decides about them.
+   * opts.free: id of a session that is to be planned again, whatever its state.
+   * opts.moved: id of the session the user is placing. If the planner has it there anyway, it is not pinned.
+   * Returns { days, unscheduled: [{ id, title, mins }], id: what opts.moved is called now }.
    */
   function generateSchedule(rules, queue, oldSchedule, opts) {
     opts = opts || {};
-    var gap = Math.max(0, rules.breakMin || 0);
-    var maxChunk = rules.maxChunk > 0 ? rules.maxChunk : Infinity;
-    var balanced = rules.mode === "balanced";
-    var known = {}, slots = {}, credit = {}, usedIds = {}, comments = {};
-
-    /** The current time in minutes from a date's midnight; last night's hours may still be running. */
-    function clock(date) {
-      if (!opts.today || date > opts.today) return -Infinity;
-      return date === opts.today ? opts.nowMin || 0 : date === addDays(opts.today, -1) ? (opts.nowMin || 0) + DAY : Infinity;
+    var out = layOut(rules, queue, oldSchedule || [], opts), id = opts.moved || "", tried = {}, joined = {}, natural = {};
+    /** The session the planner has at the place of `s`, on its own account. */
+    function twinOf(days, date, s) {
+      var day = days.find(function (d) { return d.date === date; });
+      return day && day.slots.find(function (x) {
+        return x.itemId === s.itemId && !x.done && !x.pinned && Math.abs(x.at - s.at) < 5 && (!s.wish.own || x.dur === s.wish.dur);
+      });
     }
-    function hits(list, s) { return list.some(function (b) { return s.at < b.end && s.at + s.dur > b.start; }); }
+    /** Lets go of every placed session that is where the planner would have it if nothing were placed: all was put back, in whatever order. */
+    function settle() {
+      var pins = [], days;
+      out.days.forEach(function (d) {
+        d.slots.forEach(function (s) { if (s.wish && s.pinned && !s.done && !s.wish.keep && s.at + s.dur > clockOn(d.date, opts)) pins.push({ date: d.date, s: s }); });
+      });
+      if (!pins.length) return;
+      function without(list) {
+        return list.reduce(function (days, p) { return changed(days, p.s.id, { pinned: false, wish: null }); }, out.days);
+      }
+      days = layOut(rules, queue, without(pins), Object.assign({}, opts, { until: pins[pins.length - 1].date })).days;
+      var home = pins.filter(function (p) {
+        var twin = Math.abs(p.s.at - p.s.wish.at) < 5 && twinOf(days, p.date, p.s); // one that had to make room still wants its own place
+        return twin && Math.abs(workBefore(days, p.date, twin) - p.s.wish.before) < twin.credit / 2; // the same part of its task
+      });
+      if (!home.length) return;
+      home.forEach(function (p) { natural[p.s.id] = true; });
+      var next = layOut(rules, queue, without(home), opts), twins = home.map(function (p) { return twinOf(next.days, p.date, p.s); });
+      if (!twins.every(Boolean)) return;
+      home.forEach(function (p, i) { if (p.s.id === id) id = twins[i].id; });
+      out = next;
+    }
+    function work(day) {
+      return (day ? day.slots : []).filter(function (x) { return x.itemId && !x.done; }).map(function (x) { return [x.itemId, x.at, x.dur].join(); }).join("|");
+    }
+    /** A session that was put back where the planner had it, or a move that changes nothing, does not need its pin. */
+    function candidate() {
+      for (var i = 0; i < out.days.length; i++) {
+        var s = out.days[i].slots.find(function (x) {
+          var w = x.wish;
+          return w && x.pinned && !x.done && !w.keep && !tried[x.id] && x.at + x.dur > clockOn(out.days[i].date, opts) && (x.id === id || natural[x.id] || (w.home.date === w.date && Math.abs(w.home.at - w.at) < 5));
+        });
+        if (s) return s;
+      }
+      return null;
+    }
+    /**
+     * Work that was cut off a session the user placed comes back to it when there is room behind it. Not when the user
+     * chose its length, and what belongs before it stays there.
+     */
+    function join() {
+      var gap = Math.max(0, rules.breakMin || 0), most = rules.maxChunk > 0 ? rules.maxChunk : Infinity;
+      function longer(date, a, mins, credit) {
+        var end = a.at + a.dur + mins;
+        if (mins < 1 || a.dur + mins > most || end > Math.max(dayPlan(date, rules).end, a.at + a.dur)) return false;
+        var wish = Object.assign({}, a.wish, { dur: a.dur + mins, credit: round2(a.credit + credit) });
+        var next = layOut(rules, queue, changed(out.days, a.id, { wish: wish }), opts), f = findSlot(next.days, a.id);
+        if (!f || f.slot.at !== a.at || f.slot.dur !== wish.dur) return false;
+        out = next;
+        return true;
+      }
+      return out.days.some(function (d) {
+        return d.slots.some(function (a, i) {
+          var w = a.wish, b = d.slots[i + 1], rest = 0, before = w ? w.before : 0;
+          if (!w || w.own || w.keep || !a.pinned || a.done || !(a.credit > 0) || a.dur < w.dur || joined[a.id + w.dur]) return false;
+          joined[a.id + w.dur] = true;
+          out.days.forEach(function (day) {
+            day.slots.forEach(function (x) {
+              if (x.itemId !== a.itemId || x.id === a.id) return;
+              if (x.done || x.pinned) before -= x.credit; else rest += x.credit;
+            });
+          });
+          rest -= Math.max(0, before);
+          return (rest > DONE_EPSILON && longer(d.date, a, Math.round(rest * a.dur / a.credit), rest)) ||
+            (!!b && b.itemId === a.itemId && !b.pinned && !b.done && b.at - a.at - a.dur < gap + 5 && longer(d.date, a, b.dur, b.credit));
+        });
+      });
+    }
+    settle();
+    for (var n = 0; n < 12; n++) {
+      var s = candidate();
+      if (!s) {
+        if (!join()) break;
+        settle();
+        tried = {};
+        continue;
+      }
+      tried[s.id] = true;
+      var w = s.wish, days = changed(out.days, s.id, { pinned: false, wish: null }), back = w.home.date === w.date && Math.abs(w.home.at - w.at) < 5, here = findSlot(out.days, s.id).day;
+      var auto = layOut(rules, queue, days, Object.assign({}, opts, { until: w.date })).days.find(function (d) { return d.date === w.date; });
+      var twin = auto && (twinOf([auto], w.date, s) || (work(auto) === work(here) && auto.slots.find(function (x) { return x.itemId === s.itemId && !x.done && x.at === s.at; })));
+      if (!twin || !(back || natural[s.id] || work(auto) === work(here))) continue;
+      out = layOut(rules, queue, days, opts);
+      if (s.id === id) id = twin.id;
+      tried = {}; // now that this one is free again, others may fit too
+    }
+    out.id = id;
+    return out;
+  }
+
+  function layOut(rules, queue, oldSchedule, opts) {
+    var gap = Math.max(0, rules.breakMin || 0), minChunk = rules.minChunk || 5;
+    var maxChunk = rules.maxChunk > 0 ? rules.maxChunk : Infinity;
+    var balanced = rules.mode === "balanced", lastNight = opts.today ? addDays(opts.today, -1) : "";
+    var known = {}, slots = {}, credit = {}, usedIds = {}, comments = {}, parked = {};
+
+    function clock(date) { return clockOn(date, opts); }
+    var blocks = {};
+    function blocksOn(date) { return blocks[date] || (blocks[date] = blocksFor(date, rules)); }
+    function current(date) {
+      return date === opts.today || (date === lastNight && dayPlan(date, rules).on && dayPlan(date, rules).end > clock(date));
+    }
 
     queue.forEach(function (q) { known[q.id] = q; });
-    var events = {}, fixed = {};
-    (oldSchedule || []).forEach(function (d) {
-      events[d.date] = (d.slots || []).filter(function (s) { return !s.itemId && (s.pinned || s.done); });
-      fixed[d.date] = (d.slots || []).filter(function (s) { return s.done || s.pinned; });
-    });
-    /** The unpinned session that is running now stays, unless something made it impossible. */
-    function inProgress(date, s) {
-      var now = clock(date), q = known[s.itemId], plan = dayPlan(date, rules);
-      return q && s.at <= now && now < s.at + s.dur && plan.on && s.at >= plan.start && s.at + s.dur <= plan.end && !(q.from > date) &&
-        q.min1x - (oldSchedule || []).reduce(function (a, d) {
-          return d.slots.reduce(function (b, x) { return b + (x.itemId === s.itemId && (x.done || x.pinned) ? x.credit || 0 : 0); }, a);
-        }, 0) > DONE_EPSILON && !hits(blocksFor(date, rules).concat(slotsAround(date, fixed, 0)), s);
+    /** Fixes a session where it is; everything else is laid out around it. */
+    function keep(date, s) {
+      s.fixed = true; // only while planning
+      (slots[date] = slots[date] || []).push(s);
+      usedIds[s.id] = true;
+      if (s.itemId) credit[s.itemId] = (credit[s.itemId] || 0) + (s.credit || 0);
     }
-    (oldSchedule || []).forEach(function (d) {
+    function letGo(s) { if (s.comment) (comments[s.itemId] = comments[s.itemId] || []).push(s.comment); }
+
+    // 1. What nobody moves: finished sessions and events.
+    var open = [], held = {}, wishes = [];
+    oldSchedule.forEach(function (d) {
       (d.slots || []).forEach(function (s) {
-        var stays = s.done || (s.pinned ? !s.itemId || known[s.itemId] : inProgress(d.date, s));
-        // An event wins over pinned work that is not over yet; the work is planned again.
-        if (stays && !s.done && s.itemId && s.at + s.dur > clock(d.date) && hits(slotsAround(d.date, events, 0), s)) stays = false;
-        if (stays) {
-          s = JSON.parse(JSON.stringify(s));
-          var past = s.at < clock(d.date);
-          if (!s.done && s.itemId && !past && prayerClash(d.date, s.at, s.dur, rules)) {
-            // Prayer times win over a pinned session. Events stay, because the planner cannot move an appointment.
-            var fit = fitAroundPrayers(d.date, s.at, s.dur, rules);
-            s.credit = Math.round((s.credit || 0) * fit.dur / s.dur * 100) / 100;
-            s.at = fit.at;
-            s.dur = fit.dur;
-            var taken = d.slots.some(function (x) { return x.id !== s.id && (x.done || x.pinned) && x.at < s.at + s.dur && x.at + x.dur > s.at; });
-            if (taken) {
-              if (s.comment) (comments[s.itemId] = comments[s.itemId] || []).push(s.comment);
-              return; // no room next to it: plan the work again instead
-            }
-          }
-          s.fixed = true; // only while planning
-          (slots[d.date] = slots[d.date] || []).push(s);
-          usedIds[s.id] = true;
-          if (s.itemId) credit[s.itemId] = (credit[s.itemId] || 0) + (s.credit || 0);
-        } else if (s.itemId && s.comment) {
-          (comments[s.itemId] = comments[s.itemId] || []).push(s.comment);
+        if (s.done || (!s.itemId && s.pinned)) keep(d.date, copy(s));
+        else if (known[s.itemId]) {
+          open.push({ date: d.date, slot: s });
+          if (s.pinned) held[s.itemId] = (held[s.itemId] || 0) + (s.credit || 0);
         }
       });
     });
 
+    // 2. The day so far: what is running now, and what is over but was not ticked off.
+    function goesOn(date, s) {
+      var plan = dayPlan(date, rules), q = known[s.itemId], w = s.wish;
+      if (hit(slotsAround(date, slots, 0), s.at, s.dur)) return false; // an event took its time
+      if (s.pinned) return plan.on || !(w && w.off);
+      return plan.on && s.at >= plan.start && s.at + s.dur <= plan.end && !(q.from > date) &&
+        q.min1x - (credit[s.itemId] || 0) - (held[s.itemId] || 0) > DONE_EPSILON && !hit(blocksOn(date), s.at, s.dur);
+    }
+    open.forEach(function (o) {
+      var now = clock(o.date), over = o.slot.at + o.slot.dur <= now;
+      if (o.slot.id === opts.free || !(o.slot.pinned || o.slot.wish || o.slot.at <= now)) return letGo(o.slot);
+      var s = copy(o.slot);
+      if (over ? s.pinned || (opts.leaveMissed && current(o.date)) : s.at <= now && goesOn(o.date, s)) return keep(o.date, s);
+      if (s.pinned && !s.wish) s.wish = wishHere(o.date, s);
+      if (s.wish && !over && s.wish.at + s.wish.dur > clock(s.wish.date)) wishes.push(s); else letGo(s);
+    });
+
+    // 3. Sessions the user has placed, the newest first: where two meet, the older one makes room.
+    wishes.sort(function (a, b) { return b.wish.t - a.wish.t; }).forEach(function (s) {
+      var w = s.wish, plan = dayPlan(w.date, rules), now = clock(w.date), dur = w.dur, work = w.credit, spot = null;
+      if (!w.own) { // other sessions may have covered part of its work by now
+        var left = known[s.itemId].min1x - (credit[s.itemId] || 0);
+        if (left <= DONE_EPSILON) return letGo(s);
+        if (work > left) { dur = Math.max(5, Math.round(dur * left / work)); work = left; }
+      }
+      if (plan.on || !w.off) {
+        var praying = blocksOn(w.date).filter(function (b) { return b.prayer; }), inside = plan.on && w.at >= plan.start, wall = hit(praying.concat(slotsAround(w.date, slots, 0)), w.at, dur);
+        if (!wall) spot = { at: w.at, dur: dur };
+        else if (w.at <= now && wall.start > now) spot = { at: w.at, dur: wall.start - w.at }; // it has begun, and runs until then
+        else spot = fitNear(Math.max(w.at, up5(now)), dur, praying.concat(slotsAround(w.date, slots, gap)), minChunk, Math.max(inside ? plan.start : 0, up5(now)), Math.max(plan.on ? plan.end : 0, w.at + dur));
+      }
+      if (!spot) { // no room that day: planned like any other work, until there is
+        (parked[s.itemId] = parked[s.itemId] || []).push(w);
+        return letGo(s);
+      }
+      s.at = spot.at;
+      s.dur = spot.dur;
+      s.credit = round2(work * spot.dur / dur);
+      s.pinned = true;
+      keep(w.date, s);
+    });
+
+    // 4. The rest, day by day.
     var lanes = [], laneByName = {}, order = {};
     queue.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) {
       return rank(a.q) - rank(b.q) ||
@@ -230,24 +459,26 @@ window.PlannerEngine = (function () {
       var name = balanced ? "$" + e.q.track : "$";
       if (!laneByName[name]) lanes.push(laneByName[name] = { used: 0, items: [] });
       laneByName[name].items.push({
-        q: e.q, rank: rank(e.q), left1x: left, laid: 0, mins: Math.max(5, Math.round(left / speedOf(rules, e.q.track))), n: 0
+        q: e.q, rank: rank(e.q), left1x: left, laid: 0, mins: Math.max(5, Math.round(left / speedOf(rules, e.q.track))), n: 0, waits: 0
       });
     });
 
     function workLeft() { return lanes.some(function (l) { return l.items.length; }); }
 
-    /** Sessions of a date that were moved later ("lead"): what came after them waits for them. */
+    /** Sessions the user moved later on their own day: what came after them waits for them. */
     function leads(date) {
-      return (slots[date] || []).filter(function (s) { return s.lead && s.pinned && !s.done && known[s.itemId]; });
+      return (slots[date] || []).filter(function (s) {
+        return s.fixed && s.pinned && !s.done && s.wish && s.wish.home.date === date && s.at > s.wish.home.at && known[s.itemId];
+      });
     }
     /** How much of its own task (1x minutes) still goes before a moved session. */
     function before1x(s, date) {
       var item = null;
       lanes.forEach(function (l) { l.items.forEach(function (it) { if (it.q.id === s.itemId) item = it; }); });
-      var left = (s.before || 0) - (item ? item.laid : 0);
+      var left = s.wish.before - (item ? item.laid : 0);
       Object.keys(slots).forEach(function (d) {
         slots[d].forEach(function (x) {
-          if (x.itemId === s.itemId && x.id !== s.id && (x.done || x.fixed && (d < date || d === date && x.at < s.at))) left -= x.credit || 0;
+          if (x.itemId === s.itemId && x.id !== s.id && (x.done || (x.fixed && (d < date || (d === date && x.at < s.at))))) left -= x.credit || 0;
         });
       });
       return left;
@@ -259,80 +490,134 @@ window.PlannerEngine = (function () {
         return order[s.itemId] < order[q.id] || (s.itemId === q.id && before1x(s, date) <= DONE_EPSILON) ? Math.max(t, s.at) : t;
       }, 0);
     }
+    function head(lane, date) { return lane.items.find(function (it) { return !it.q.from || it.q.from <= date; }); }
 
     /** Highest priority first; between equals, the category that has had the least time so far. */
-    function pickNext(date, cursor) {
+    function pickNext(date, cursor, shut) {
       var best = null;
       lanes.forEach(function (l) {
-        var item = l.items.find(function (it) { return !it.q.from || it.q.from <= date; });
+        var item = shut.indexOf(l) === -1 && head(l, date);
         if (item && waitFor(item.q, date) <= cursor && (!best || item.rank < best.item.rank ||
             (item.rank === best.item.rank && l.used < best.lane.used))) best = { lane: l, item: item };
       });
       return best;
     }
 
-    var date = rules.startDate;
-    if (opts.today && opts.today > date) {
-      var night = addDays(opts.today, -1); // its hours may run past midnight into now
-      date = night >= date && dayPlan(night, rules).end > clock(night) ? night : opts.today;
+    /** How long the next session of a task is when `room` minutes are free and `left` may still be planned. 0: only a scrap would fit. */
+    function piece(mins, room, left, least) {
+      var most = Math.min(mins, maxChunk, room, left);
+      if (most < mins && mins <= room && mins <= maxChunk && mins - left < least) most = mins; // slightly over the day's limit beats a few minutes on another day
+      if (most === mins) return mins;
+      if (mins - most < least) most = mins - least;
+      if (down5(most) >= least) most = down5(most);
+      return most >= least ? most : 0;
+    }
+    function pieces(mins) { return Math.ceil(mins / maxChunk) || 1; }
+    function spentOn(date) { return (slots[date] || []).reduce(function (a, s) { return a + (s.itemId ? s.dur : 0); }, 0); }
+    function busyOn(date) { return blocksOn(date).concat(slotsAround(date, slots, gap)); }
+
+    /** Whether work that only fits here in scraps has a proper place on the next day with hours. */
+    function fitsSoon(mins, date) {
+      for (var i = 1; i <= 7; i++) {
+        var day = addDays(date, i), p = dayPlan(day, rules);
+        if (p.on && p.budget > 0) return piece(mins, longest(p.start, p.end, busyOn(day)), p.budget - spentOn(day), Math.min(minChunk, p.budget, maxChunk)) > 0;
+      }
+      return false;
     }
 
-    for (var guard = 0; guard < MAX_DAYS && workLeft(); guard++, date = addDays(date, 1)) {
-      var plan = dayPlan(date, rules);
-      if (!plan.on || !(plan.budget > 0)) continue;
-      var busy = blocksFor(date, rules).concat(slotsAround(date, slots, gap));
-      var used = (slots[date] || []).reduce(function (a, s) { return a + (s.itemId ? s.dur : 0); }, 0);
-      var minChunk = Math.min(rules.minChunk || 5, plan.budget, maxChunk);
-      var cursor = plan.start;
-      if (clock(date) > cursor) cursor = Math.ceil(clock(date) / 5) * 5;
-
-      var next;
+    /**
+     * Lays out one day, without writing it down yet. Where a session could either be split or wait for a longer
+     * stretch, `given` holds the answers so far (true: wait); the first time it always splits.
+     */
+    function layDay(date, plan, busy, given) {
+      var least = Math.min(minChunk, plan.budget, maxChunk), cursor = Math.max(plan.start, up5(clock(date))), shut = [], asked = 0;
+      var r = { laid: [], waited: [], choices: given.slice(), given: given.length, splits: 0, used: spentOn(date), end: plan.start };
       while (cursor < plan.end) {
-        next = pickNext(date, cursor);
-        if (!next) { // everything left waits for a fixed session: go on from the first one
-          var waits = lanes.map(function (l) {
-            var it = l.items.find(function (x) { return !x.q.from || x.q.from <= date; });
-            return it ? waitFor(it.q, date) : Infinity;
-          });
-          cursor = Math.min.apply(null, waits.concat(Infinity));
+        var next = pickNext(date, cursor, shut);
+        if (!next) { // everything left waits for a moved session: go on from the first one
+          cursor = lanes.reduce(function (t, l) {
+            var it = shut.indexOf(l) === -1 && head(l, date);
+            return it ? Math.min(t, waitFor(it.q, date)) : t;
+          }, Infinity);
           continue;
         }
         var lane = next.lane, item = next.item, speed = speedOf(rules, item.q.track);
-        var first = leads(date).filter(function (s) { return s.itemId === item.q.id && s.at > cursor; })
+        var ahead = leads(date).filter(function (s) { return s.itemId === item.q.id && s.at > cursor; })
           .reduce(function (m, s) { return Math.min(m, before1x(s, date)); }, Infinity);
-        var most = Math.max(5, Math.round(first / speed)); // the rest goes after the moved session
-        var need = Math.min(minChunk, item.mins, most);
-        var budgetLeft = plan.budget - used;
-        if (budgetLeft < need) break;
-        var win = nextFree(cursor, plan.end, busy);
+        var mins = Math.min(item.mins, Math.max(5, Math.round(ahead / speed))); // the rest goes after the moved session
+        var left = plan.budget - r.used;
+        if (left < Math.min(least, mins)) break;
+        var win = freeFrom(cursor, plan.end, busy);
         if (!win) break;
-        var room = win.end - win.start;
-        var take = Math.min(item.mins, room, budgetLeft, maxChunk, most);
-        var rest = item.mins - take;
-        if (rest > 0 && rest < minChunk && take < most) {
-          // Never leave a tiny leftover: stretch slightly to finish, or hand some time to the next session.
-          if (item.mins <= room && item.mins <= budgetLeft + minChunk) take = item.mins;
-          else if (item.mins - minChunk >= minChunk) take = item.mins - minChunk;
-          else if (rest < minChunk / 2 && item.mins > minChunk) take = need = Math.ceil(item.mins / 2); // 23 + 23 minutes are better than 45 + 1
+        var room = win.end - win.start, take = piece(mins, room, left, least);
+        if (take < mins) {
+          var later = longest(win.end, plan.end, busy);
+          if (!take) {
+            var half = Math.ceil(mins / 2); // two short sessions are better than none
+            if (piece(mins, later, left, least)) { cursor = win.end; continue; }
+            if (item.waits < 2 && fitsSoon(mins, date)) { r.waited.push(item); shut.push(lane); continue; }
+            if (half > Math.min(room, left, maxChunk)) { cursor = win.end; continue; }
+            take = half;
+          } else if (1 + pieces(mins - take) > pieces(mins)) {
+            if (room < Math.min(mins, maxChunk, left) && piece(mins, later, left, least) > take) {
+              if (asked === r.choices.length) r.choices.push(false);
+              if (r.choices[asked++]) { cursor = win.end; continue; }
+            }
+            r.splits++;
+          }
         }
-        if (take < need) { cursor = win.end; continue; }
-
-        var id;
-        do { id = item.q.id + "~" + (++item.n); } while (usedIds[id]);
-        usedIds[id] = true;
-        var finishes = take >= item.mins;
-        var got = finishes ? item.left1x : Math.round(take * speed * 100) / 100;
-        (slots[date] = slots[date] || []).push({
-          id: id, itemId: item.q.id, track: item.q.track, title: item.q.title, note: item.q.note || "",
-          at: win.start, dur: take, credit: got, done: false, pinned: false,
-          comment: (comments[item.q.id] || []).shift() || "", mt: 0
-        });
-        cursor = win.start + take + gap;
-        used += take;
+        var got = take >= item.mins ? item.left1x : round2(take * speed);
+        r.laid.push({ lane: lane, item: item, place: take >= item.mins ? lane.items.indexOf(item) : -1, mins: item.mins, left1x: item.left1x, at: win.start, dur: take, credit: got });
         lane.used += take;
-        if (finishes) lane.items.splice(lane.items.indexOf(item), 1);
-        else { item.mins -= take; item.left1x -= got; item.laid += got; }
+        item.laid += got;
+        if (take >= item.mins) lane.items.splice(lane.items.indexOf(item), 1);
+        else { item.mins -= take; item.left1x -= got; }
+        r.used += take;
+        r.end = win.start + take;
+        cursor = r.end + gap;
       }
+      r.cost = r.splits * SPLIT_COST + r.end * LATE_COST - r.used;
+      return r;
+    }
+    function takeBack(r) {
+      r.laid.reverse().forEach(function (x) {
+        if (x.place !== -1) x.lane.items.splice(x.place, 0, x.item);
+        x.lane.used -= x.dur;
+        x.item.laid -= x.credit;
+        x.item.mins = x.mins;
+        x.item.left1x = x.left1x;
+      });
+    }
+    function write(date, r) {
+      r.waited.forEach(function (item) { item.waits++; });
+      r.laid.forEach(function (x) {
+        var q = x.item.q, id;
+        do { id = q.id + "~" + (++x.item.n); } while (usedIds[id]);
+        usedIds[id] = true;
+        (slots[date] = slots[date] || []).push({
+          id: id, itemId: q.id, track: q.track, title: q.title, note: q.note || "",
+          at: x.at, dur: x.dur, credit: x.credit, done: false, pinned: false, wish: (parked[q.id] || []).shift() || null,
+          comment: (comments[q.id] || []).shift() || "", mt: 0
+        });
+      });
+    }
+
+    var date = rules.startDate;
+    if (opts.today && opts.today > date) date = lastNight >= date && dayPlan(lastNight, rules).end > clock(lastNight) ? lastNight : opts.today; // its hours may run past midnight into now
+
+    for (var guard = 0; guard < MAX_DAYS && workLeft() && !(opts.until && date > opts.until); guard++, date = addDays(date, 1)) {
+      var plan = dayPlan(date, rules);
+      if (!plan.on || !(plan.budget > 0)) continue;
+      // Try the ways to lay out this day, and keep the best one. Most days have only one.
+      var busy = busyOn(date), todo = [[]], best = null;
+      for (var tries = 0; todo.length && tries < MAX_TRIES; tries++) {
+        var r = layDay(date, plan, busy, todo.pop());
+        if (!best && !r.choices.length) { write(date, r); break; }
+        takeBack(r);
+        for (var i = r.given; i < r.choices.length; i++) todo.push(r.choices.slice(0, i).concat(!r.choices[i]));
+        if (!best || r.cost < best.cost) best = r;
+      }
+      if (best) write(date, layDay(date, plan, busy, best.choices));
     }
 
     var days = Object.keys(slots).sort().map(function (d) {
@@ -399,8 +684,8 @@ window.PlannerEngine = (function () {
   return {
     toMin: toMin, fmtTime: fmtTime, parseDuration: parseDuration, fmtDuration: fmtDuration,
     isoToDate: isoToDate, dateToIso: dateToIso, addDays: addDays, isoWeekday: isoWeekday,
-    dayPlan: dayPlan, speedOf: speedOf, blocksFor: blocksFor, prayerClash: prayerClash, fitAroundPrayers: fitAroundPrayers, sortSlots: sortSlots,
-    generateSchedule: generateSchedule,
+    dayPlan: dayPlan, speedOf: speedOf, blocksFor: blocksFor, prayerClash: prayerClash, inTheWay: inTheWay, sortSlots: sortSlots,
+    generateSchedule: generateSchedule, moveSession: moveSession, findSlot: findSlot, wishHere: wishHere, release: release, newest: newest, workBefore: workBefore,
     missedSlots: missedSlots, lateItems: lateItems
   };
 })();

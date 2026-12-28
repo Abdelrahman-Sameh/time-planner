@@ -40,7 +40,7 @@ window.PlannerPrayer = (function () {
     var p = PLACES.find(function (x) { return x[4] && x[4] === zone; }) || PLACES[0], times = {};
     NAMES.forEach(function (n) { times[n[0]] = { shift: 0, before: 0, dur: 45 }; });
     times.jumuah = { shift: 0, before: 30, dur: 60 };
-    return { on: true, place: p[0], lat: p[1], lng: p[2], method: p[3], asr: "standard", times: times };
+    return { on: true, place: p[0], lat: p[1], lng: p[2], method: p[3], asr: "standard", times: times, ramadan: { fajr: 45, maghrib: 30, isha: 75 } };
   }
 
   /** Declination in degrees and equation of time in minutes, for a moment given in days since J2000. */
@@ -54,8 +54,8 @@ window.PlannerPrayer = (function () {
     return { dec: Math.asin(sin(e) * sin(l)) / RAD, eq: eq * 4 };
   }
 
-  /** Calculated times without the user's corrections. `offset`: minutes east of UTC, by default the device's. */
-  function calculate(iso, set, offset) {
+  /** Calculated times without the user's corrections, sunrise included. `offset`: minutes east of UTC, by default the device's. */
+  function sunTimes(iso, set, offset) {
     var p = iso.split("-"), noon = new Date(+p[0], +p[1] - 1, +p[2], 12);
     if (offset === undefined) offset = -noon.getTimezoneOffset();
     var day = Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5 - 10957.5; // days from J2000 to 0h UTC
@@ -81,16 +81,24 @@ window.PlannerPrayer = (function () {
       return !x.real || Math.abs(x.t - from) > most ? from + side * most : x.t;
     }
     var out = {
-      fajr: twilight(m.fajr, -1, rise), dhuhr: dhuhr, asr: asr, maghrib: set_,
+      fajr: twilight(m.fajr, -1, rise), rise: rise, dhuhr: dhuhr, asr: asr, maghrib: set_,
       isha: m.ishaMin ? set_ + m.ishaMin : twilight(m.isha, 1, set_)
     };
     Object.keys(out).forEach(function (k) { out[k] = Math.round(out[k]); });
     return out;
   }
+  /** The five prayers of a date. */
+  function calculate(iso, set, offset) {
+    var t = sunTimes(iso, set, offset);
+    delete t.rise;
+    return t;
+  }
 
   var cache = {}, cached = 0;
+  /* What Ramadan adds: minutes before Fajr, after Maghrib and after Isha. */
+  var RAMADAN = { fajr: "Suhoor and Fajr", maghrib: "Maghrib and iftar", isha: "Isha and Taraweeh" };
   /** The day's prayers as busy times: [{ key, name, at, start, end }]. "at" is the prayer itself. */
-  function forDate(iso, set) {
+  function forDate(iso, set, ramadan) {
     if (!set || !set.on) return [];
     var key = [iso, set.lat, set.lng, set.method, set.asr].join("|");
     if (!cache[key]) {
@@ -100,9 +108,10 @@ window.PlannerPrayer = (function () {
     var base = cache[key], friday = new Date(iso + "T12:00:00Z").getUTCDay() === 5;
     return NAMES.filter(function (n) { return n[0] !== (friday ? "dhuhr" : "jumuah"); }).map(function (n) {
       var x = set.times[n[0]], at = base[n[0] === "jumuah" ? "dhuhr" : n[0]] + x.shift;
-      return { key: n[0], name: n[1], at: at, start: at - x.before, end: at + x.dur };
+      var more = ramadan && RAMADAN[n[0]] && set.ramadan && set.ramadan[n[0]] || 0;
+      return { key: n[0], name: more ? RAMADAN[n[0]] : n[1], at: at, start: at - x.before - (n[0] === "fajr" ? more : 0), end: at + x.dur + (n[0] === "fajr" ? 0 : more) };
     });
   }
 
-  return { METHODS: METHODS, PLACES: PLACES, NAMES: NAMES, defaults: defaults, calculate: calculate, forDate: forDate };
+  return { METHODS: METHODS, PLACES: PLACES, NAMES: NAMES, defaults: defaults, calculate: calculate, sun: sunTimes, forDate: forDate };
 })();

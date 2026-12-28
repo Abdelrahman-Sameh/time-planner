@@ -44,8 +44,8 @@ window.PlannerRoutines = (function () {
   function timed(iso, rules) {
     var list = (rules.routines || []).filter(function (r) { return r.when !== "any" && r.repeat !== "times" && status(r, iso) !== -1 && due(r, iso, rules); });
     if (!list.length) return [];
-    var prayers = window.PlannerPrayer.forDate(iso, rules.prayer);
-    var anchors = prayers.length ? prayers : window.PlannerPrayer.forDate(iso, Object.assign({}, rules.prayer, { on: true }));
+    var ramadan = window.PlannerDays.isRamadan(iso, rules), prayers = window.PlannerPrayer.forDate(iso, rules.prayer, ramadan);
+    var anchors = prayers.length ? prayers : window.PlannerPrayer.forDate(iso, Object.assign({}, rules.prayer, { on: true }), ramadan);
     var taken = prayers.map(function (p) { return { start: p.start, end: p.end }; });
     return list.map(function (r) {
       var p = r.when !== "time" && anchors.find(function (x) { return x.key === r.when || (r.when === "dhuhr" && x.key === "jumuah"); });

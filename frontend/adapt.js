@@ -79,7 +79,7 @@ window.PlannerAdapt = (function () {
       if (!h && d.date >= oldest && work(d).length) state.history[d.date] = { planned: minutes(work(d)), done: 0, closed: false };
       work(d).forEach(function (s) {
         if (s.done) return;
-        s.pinned = false;
+        E.release(s);
         out.missed.push(Object.assign({}, s, { date: d.date }));
       });
     });

@@ -1,9 +1,9 @@
 /* State model: defaults, templates, validation, v1 migration, sync merge, quick-add parsing, .ics.
  * Pure functions, no DOM and no storage. */
 window.PlannerStore = (function () {
-  var E = window.PlannerEngine, P = window.PlannerPrayer;
+  var E = window.PlannerEngine, P = window.PlannerPrayer, D = window.PlannerDays;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
-  var VERSION = 6;
+  var VERSION = 7;
   var seq = 0;
 
   function uid(prefix) {
@@ -22,10 +22,16 @@ window.PlannerStore = (function () {
       name: "My plan", startDate: today, speed: 1, breakMin: 10, minChunk: 25, maxChunk: 90,
       mode: "sequential", alertMin: 10, auto: true, defaultMin: 30, minPerPage: 2, weekStart: 0, categories: [],
       week: week([0, 1, 2, 3, 4], "09:00", "17:00", 360),
-      exceptions: [], routines: [], learn: true, boost: { until: "", mins: 0 }, hushed: {},
+      periods: Object.keys(D.OCCASIONS).map(newPeriod), days: {}, routines: [], learn: true, boost: { until: "", mins: 0 }, hushed: {},
       prayer: P.defaults(),
       blocks: [{ id: "lunch", name: "Lunch", start: "13:00", dur: 60, days: [] }]
     };
+  }
+
+  /** A special time of the year: "leave" and "event" need dates, the occasions of the Islamic year find their own. */
+  function newPeriod(kind) {
+    var o = D.OCCASIONS[kind] || { name: kind === "leave" ? "Annual leave" : "", hours: kind === "leave" ? "own" : "off", days: 0 };
+    return { id: D.OCCASIONS[kind] ? kind : uid("x"), kind: kind, name: o.name, from: "", to: "", hours: o.hours, week: week(ALL, "10:00", "22:00", 240), days: o.days, first: {} };
   }
 
   function emptyState(today) {
@@ -159,8 +165,57 @@ window.PlannerStore = (function () {
       var s = clone(old);
       s.version = 6;
       return s;
+    },
+    6: function (old) { // one entry per special time instead of one per weekday, and sessions remember where they were put
+      var s = clone(old), r = s.rules = s.rules || {};
+      s.version = 7;
+      s.dirty = true; // sessions now start on 5-minute marks and stay whole more often
+      Object.assign(r, fromExceptions(list(r.exceptions), cleanWeek(r.week, defaultRules("").week)));
+      delete r.exceptions;
+      list(s.schedule).forEach(function (d) {
+        list(d.slots).forEach(function (x) {
+          if (x.pinned && x.itemId) x.wish = E.wishHere(d.date, x, { before: num(x.before, 0, 0, 1e6), home: { date: x.lead ? d.date : "", at: 0 }, keep: false });
+        });
+      });
+      return s;
     }
   };
+
+  /** Version 6 kept a list where the first match won, so one period with different hours per weekday took several entries. */
+  function fromExceptions(old, usual) {
+    var periods = [], days = {};
+    old.forEach(function (x) {
+      if (!isIso(x.from) || !isIso(x.to)) return;
+      var some = weekdays(x.days), name = str(x.name).trim(), hours = { on: !x.off, start: time(x.start, "09:00"), end: time(x.end, "17:00"), budget: num(x.budget, 240, 0, 1440) };
+      if (x.from === x.to && !some.length && (name === "Day off" || name === "Extra time")) {
+        if (!days[x.from]) days[x.from] = Object.assign(hours, { extra: !x.off });
+        return;
+      }
+      var p = periods.find(function (y) { return y.from === x.from && y.to === x.to; });
+      if (!p) periods.push(p = Object.assign(newPeriod("event"), { id: str(x.id) || uid("x"), from: x.from, to: x.to, week: [], names: [] }));
+      p.names.push(name);
+      (some.length ? some : ALL).forEach(function (d) { if (!p.week[d]) p.week[d] = hours; });
+    });
+    periods.forEach(function (p) {
+      var names = p.names.map(function (n) { return n.replace(/\s*\(expected\)$/i, ""); }), i = 0;
+      while (i < names[0].length && names.every(function (n) { return n[i] === names[0][i]; })) i++;
+      p.name = names[0].slice(0, i).replace(/[\s,(–-]+$/, "") || names[0];
+      p.hours = ALL.every(function (d) { return p.week[d] && !p.week[d].on; }) ? "off" : "own";
+      p.week = ALL.map(function (d) { return clone(p.week[d] || usual[d]); });
+      delete p.names;
+      if (p.name === "Vacation") p.name = "Annual leave";
+      if (/leave|vacation|holiday/i.test(p.name)) p.kind = "leave";
+      var kind = /ramadan/i.test(p.name) ? "ramadan" : /fitr/i.test(p.name) ? "fitr" : /adha/i.test(p.name) ? "adha" : "";
+      var n = { ramadan: 1, fitr: 2, adha: 3 }[kind], year = kind && D.YEARS.find(function (y) { return Math.abs(E.isoToDate(y[n]) - E.isoToDate(p.from)) < 6 * 864e5; });
+      if (!year || periods.some(function (y) { return y.kind === kind; })) return;
+      p.kind = p.id = kind;
+      if (year[n] !== p.from) p.first[year[0]] = p.from;
+      if (kind !== "ramadan") p.days = Math.round((E.isoToDate(p.to) - E.isoToDate(p.from)) / 864e5) + 1;
+      p.from = p.to = "";
+    });
+    Object.keys(D.OCCASIONS).forEach(function (k) { if (!periods.some(function (p) { return p.kind === k; })) periods.push(newPeriod(k)); });
+    return { periods: periods, days: days };
+  }
 
   function prayer(v) {
     var d = P.defaults(), out = v && typeof v === "object" ? v : d, times = {};
@@ -168,10 +223,41 @@ window.PlannerStore = (function () {
       var t = (out.times || {})[n[0]] || {}, dt = d.times[n[0]];
       times[n[0]] = { shift: Math.round(num(t.shift, 0, -120, 120)), before: Math.round(num(t.before, dt.before, 0, 120)), dur: Math.round(num(t.dur, dt.dur, 5, 240)) };
     });
+    var more = {};
+    Object.keys(d.ramadan).forEach(function (k) { more[k] = Math.round(num(out.ramadan && out.ramadan[k], d.ramadan[k], 0, 240)); });
     var placed = isFinite(parseFloat(out.lat)) && isFinite(parseFloat(out.lng)) ? out : d;
     return {
       on: out.on !== false, place: str(placed.place, "My location"), lat: num(placed.lat, d.lat, -65, 65), lng: num(placed.lng, d.lng, -180, 180),
-      method: P.METHODS[out.method] ? out.method : d.method, asr: out.asr === "hanafi" ? "hanafi" : "standard", times: times
+      method: P.METHODS[out.method] ? out.method : d.method, asr: out.asr === "hanafi" ? "hanafi" : "standard", times: times, ramadan: more
+    };
+  }
+
+  function cleanDay(v, d) {
+    v = v && typeof v === "object" ? v : d;
+    return { on: !!v.on, start: time(v.start, d.start), end: time(v.end, d.end), budget: num(v.budget, d.budget, 0, 1440) };
+  }
+  function cleanWeek(v, d) { return d.map(function (day, i) { return cleanDay(Array.isArray(v) && v[i], day); }); }
+  function cleanPeriods(v) {
+    var seen = {};
+    return list(v).map(function (p) {
+      var kind = D.OCCASIONS[p.kind] || p.kind === "leave" ? p.kind : "event", d = newPeriod(kind), known = !!D.OCCASIONS[kind], first = {};
+      if (known) Object.keys(p.first || {}).forEach(function (y) { if (/^1[45]\d\d$/.test(y) && isIso(p.first[y])) first[y] = p.first[y]; });
+      return {
+        id: known ? kind : str(p.id) || d.id, kind: kind, name: str(p.name).trim() || d.name || "Event", from: known ? "" : p.from, to: known ? "" : p.to,
+        hours: ["off", "usual", "own"].indexOf(p.hours) !== -1 ? p.hours : d.hours, week: cleanWeek(p.week, d.week), days: kind === "fitr" || kind === "adha" ? Math.round(num(p.days, d.days, 1, 15)) : 0, first: first
+      };
+    }).filter(function (p) {
+      if (seen["$" + p.id] || !(D.OCCASIONS[p.kind] || (isIso(p.from) && isIso(p.to) && p.from <= p.to))) return false;
+      return (seen["$" + p.id] = true);
+    });
+  }
+  /** Where the user put a session; see scheduler.js. */
+  function cleanWish(w) {
+    if (!w || typeof w !== "object" || !isIso(w.date)) return null;
+    var home = w.home && isIso(w.home.date) ? { date: w.home.date, at: Math.round(num(w.home.at, 0, 0, 2879)) } : { date: "", at: 0 };
+    return {
+      date: w.date, at: Math.round(num(w.at, 540, 0, 2879)), dur: Math.round(num(w.dur, 30, 1, 1440)), credit: num(w.credit, 0, 0, 1e6), before: num(w.before, 0, 0, 1e6),
+      home: home, own: !!w.own, keep: !!w.keep, off: !!w.off, t: num(w.t, 0, 0, 1e9)
     };
   }
 
@@ -184,7 +270,10 @@ window.PlannerStore = (function () {
       if (!MIGRATIONS[v]) throw new Error("Unknown plan version");
       raw = MIGRATIONS[v](raw, today);
     }
-    var r = raw.rules || {}, d = defaultRules(today), routineIds = {};
+    var r = raw.rules || {}, d = defaultRules(today), routineIds = {}, days = {};
+    Object.keys(r.days || {}).forEach(function (iso) { // changes for one day; old ones say nothing any more
+      if (isIso(iso) && iso >= E.addDays(today, -60)) days[iso] = Object.assign(cleanDay(r.days[iso], d.week[0]), { extra: !!(r.days[iso] && r.days[iso].extra) });
+    });
 
     var rules = {
       name: str(r.name, d.name), startDate: isIso(r.startDate) ? r.startDate : d.startDate,
@@ -196,16 +285,7 @@ window.PlannerStore = (function () {
       categories: list(r.categories).filter(function (c) { return str(c.name); }).map(function (c) {
         return { name: str(c.name), color: Math.round(num(c.color, 0, 0, 7)) };
       }),
-      week: d.week.map(function (dw, i) {
-        var w = (Array.isArray(r.week) && r.week[i]) || dw;
-        return { on: !!w.on, start: time(w.start, dw.start), end: time(w.end, dw.end), budget: num(w.budget, dw.budget, 0, 1440) };
-      }),
-      exceptions: list(r.exceptions).filter(function (x) { return isIso(x.from) && isIso(x.to); }).map(function (x) {
-        return {
-          id: str(x.id) || uid("x"), name: str(x.name), from: x.from, to: x.to, off: !!x.off, days: weekdays(x.days),
-          start: time(x.start, "09:00"), end: time(x.end, "17:00"), budget: num(x.budget, 240, 0, 1440)
-        };
-      }),
+      week: cleanWeek(r.week, d.week), periods: r.periods ? cleanPeriods(r.periods) : d.periods, days: days,
       prayer: prayer(r.prayer),
       learn: r.learn !== false, boost: { until: r.boost && isIso(r.boost.until) ? r.boost.until : "", mins: num(r.boost && r.boost.mins, 0, 0, 240) }, hushed: {},
       routines: list(r.routines).map(function (x) {
@@ -243,10 +323,10 @@ window.PlannerStore = (function () {
       return t;
     });
 
-    var days = {};
+    var plan = {};
     list(raw.schedule).forEach(function (day) {
       if (!isIso(day.date)) return;
-      var target = days[day.date] = days[day.date] || { id: day.date, date: day.date, slots: [] };
+      var target = plan[day.date] = plan[day.date] || { id: day.date, date: day.date, slots: [] };
       list(day.slots).forEach(function (s) {
         var id = str(s.id);
         if (!id || seen["s$" + id]) id = uid("s");
@@ -255,8 +335,10 @@ window.PlannerStore = (function () {
         target.slots.push({
           id: id, itemId: str(s.itemId), track: str(s.track) || "General", title: str(s.title, "Untitled"), note: str(s.note),
           at: Math.round(num(s.at, 540, 0, 2879)), dur: dur, credit: num(s.credit, 0, 0, 1e6),
-          done: !!s.done, pinned: !!s.pinned, lead: !!s.lead, before: num(s.before, 0, 0, 1e6), est: num(s.est, 0, 0, 1e5), comment: str(s.comment), mt: num(s.mt, 0, 0, 1e15)
+          done: !!s.done, pinned: !!s.pinned, wish: s.itemId ? cleanWish(s.wish) : null, est: num(s.est, 0, 0, 1e5), comment: str(s.comment), mt: num(s.mt, 0, 0, 1e15)
         });
+        var last = target.slots[target.slots.length - 1];
+        if (last.itemId && last.pinned && !last.wish) last.wish = E.wishHere(day.date, last);
       });
       E.sortSlots(target.slots);
     });
@@ -264,7 +346,7 @@ window.PlannerStore = (function () {
     return {
       version: VERSION, planId: str(raw.planId) || uid("p"), rev: num(raw.rev, 0, 0, 1e12), updatedAt: num(raw.updatedAt, 0, 0, 1e15),
       notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, history: history, rules: rules, stories: stories, queue: queue,
-      schedule: Object.keys(days).sort().map(function (k) { return days[k]; })
+      schedule: Object.keys(plan).sort().map(function (k) { return plan[k]; })
     };
   }
 
@@ -516,7 +598,7 @@ window.PlannerStore = (function () {
   }
 
   return {
-    TEMPLATES: TEMPLATES, ROUTINE_PRESETS: ROUTINE_PRESETS, newRoutine: newRoutine, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
+    TEMPLATES: TEMPLATES, ROUTINE_PRESETS: ROUTINE_PRESETS, newRoutine: newRoutine, newPeriod: newPeriod, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
     presetBlocks: presetBlocks, newTask: newTask, isBlank: isBlank, planQueue: planQueue, storyProgress: storyProgress, splitEvenly: splitEvenly, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
   };
 })();
