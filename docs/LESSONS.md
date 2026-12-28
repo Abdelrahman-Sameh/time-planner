@@ -21,7 +21,7 @@ Most planning bugs were one mistake in different clothes: **a replan quietly und
 - A day does not end at midnight for someone whose hours run past it.
 - Updates from another device must wait while the user is typing.
 
-**Better than checking each case: work the plan out from its inputs every time.** "Take it back and the old plan must return" was one test that found what all the single rules had missed.
+**Better than checking each case: work the plan out from its inputs every time, and never write a result back into an input.** "Take it back and the old plan must return" was one test that found what all the single rules had missed.
 
 Other rules that paid off:
 

@@ -14,6 +14,8 @@
  *   keep         pinned with the box, so it is never released by itself
  *   off          a day off was taken after it was put there
  *   t            order of the wishes: where two meet, the newest wins
+ * While planning, a wish can also have `grown` { dur, credit }: the session took in another part of its task. That is
+ * worked out again each time and never stored, or it would outlive the change that made it possible.
  */
 window.PlannerEngine = (function () {
   var DAY = 1440;
@@ -226,6 +228,7 @@ window.PlannerEngine = (function () {
     var s = f.slot, date = f.day.date, work = !s.done && queue.some(function (q) { return q.id === s.itemId; });
     if (work) {
       var old = s.pinned && (s.wish || wishHere(date, s)), sized = to.dur !== s.dur;
+      if (old && s.dur > old.dur) old = Object.assign({}, old, { dur: s.dur, credit: s.credit }); // with the part it took in
       var base = old || { dur: s.dur, credit: s.credit, before: workBefore(days, date, s), home: homeOf(date, s), own: false, keep: false };
       if (!sized && !base.own && base.home.dur && to.date === base.home.date && Math.abs(to.at - base.home.at) < 5) {
         base = Object.assign({}, base, { dur: base.home.dur, credit: base.home.credit }); // it may have joined another part of its task on the way
@@ -309,16 +312,21 @@ window.PlannerEngine = (function () {
     function work(day) {
       return (day ? day.slots : []).filter(function (x) { return x.itemId && !x.done; }).map(function (x) { return [x.itemId, x.at, x.dur].join(); }).join("|");
     }
-    /** A session that was put back where the planner had it, or a move that changes nothing, does not need its pin. */
+    /**
+     * A session that was put back where the planner had it, or a move that changes nothing, does not need its pin. The one
+     * just moved comes first: between two parts of a task that hold each other, the mark stays where it was. A length the
+     * user chose is not given up because of a change somewhere else.
+     */
     function candidate() {
-      for (var i = 0; i < out.days.length; i++) {
-        var s = out.days[i].slots.find(function (x) {
+      var found = null;
+      out.days.forEach(function (d) {
+        d.slots.forEach(function (x) {
           var w = x.wish;
-          return w && x.pinned && !x.done && !w.keep && !tried[x.id] && x.at + x.dur > clockOn(out.days[i].date, opts) && (x.id === id || natural[x.id] || (w.home.date === w.date && Math.abs(w.home.at - w.at) < 5));
+          if (w && x.pinned && !x.done && !w.keep && !tried[x.id] && (!found || x.id === id) && x.at + x.dur > clockOn(d.date, opts) &&
+            (x.id === id || natural[x.id] || (w.home.date === w.date && Math.abs(w.home.at - w.at) < 5 && !(w.own && w.home.dur && w.home.dur !== w.dur)))) found = x;
         });
-        if (s) return s;
-      }
-      return null;
+      });
+      return found;
     }
     /**
      * Work that was cut off a session the user placed comes back to it when there is room behind it. Not when the user
@@ -329,17 +337,17 @@ window.PlannerEngine = (function () {
       function longer(date, a, mins, credit) {
         var end = a.at + a.dur + mins;
         if (mins < 1 || a.dur + mins > most || end > Math.max(dayPlan(date, rules).end, a.at + a.dur)) return false;
-        var wish = Object.assign({}, a.wish, { dur: a.dur + mins, credit: round2(a.credit + credit) });
+        var wish = Object.assign({}, a.wish, { grown: { dur: a.dur + mins, credit: round2(a.credit + credit) } });
         var next = layOut(rules, queue, changed(out.days, a.id, { wish: wish }), opts), f = findSlot(next.days, a.id);
-        if (!f || f.slot.at !== a.at || f.slot.dur !== wish.dur) return false;
+        if (!f || f.slot.at !== a.at || f.slot.dur !== wish.grown.dur) return false;
         out = next;
         return true;
       }
       return out.days.some(function (d) {
         return d.slots.some(function (a, i) {
           var w = a.wish, b = d.slots[i + 1], rest = 0, before = w ? w.before : 0;
-          if (!w || w.own || w.keep || !a.pinned || a.done || !(a.credit > 0) || a.dur < w.dur || joined[a.id + w.dur]) return false;
-          joined[a.id + w.dur] = true;
+          if (!w || w.own || w.keep || !a.pinned || a.done || !(a.credit > 0) || a.dur < (w.grown || w).dur || joined[a.id + a.dur]) return false;
+          joined[a.id + a.dur] = true;
           out.days.forEach(function (day) {
             day.slots.forEach(function (x) {
               if (x.itemId !== a.itemId || x.id === a.id) return;
@@ -370,6 +378,7 @@ window.PlannerEngine = (function () {
       if (s.id === id) id = twin.id;
       tried = {}; // now that this one is free again, others may fit too
     }
+    out.days.forEach(function (d) { d.slots.forEach(function (x) { if (x.wish) delete x.wish.grown; }); });
     out.id = id;
     return out;
   }
@@ -423,12 +432,13 @@ window.PlannerEngine = (function () {
       var s = copy(o.slot);
       if (over ? s.pinned || (opts.leaveMissed && current(o.date)) : s.at <= now && goesOn(o.date, s)) return keep(o.date, s);
       if (s.pinned && !s.wish) s.wish = wishHere(o.date, s);
-      if (s.wish && !over && s.wish.at + s.wish.dur > clock(s.wish.date)) wishes.push(s); else letGo(s);
+      if (s.pinned && s.at <= now && s.dur > s.wish.dur) s.wish.grown = { dur: s.dur, credit: s.credit }; // it is running, so it stays as it is
+      if (s.wish && !over && s.wish.at + (s.wish.grown || s.wish).dur > clock(s.wish.date)) wishes.push(s); else letGo(s);
     });
 
     // 3. Sessions the user has placed, the newest first: where two meet, the older one makes room.
     wishes.sort(function (a, b) { return b.wish.t - a.wish.t; }).forEach(function (s) {
-      var w = s.wish, plan = dayPlan(w.date, rules), now = clock(w.date), dur = w.dur, work = w.credit, spot = null;
+      var w = s.wish, plan = dayPlan(w.date, rules), now = clock(w.date), dur = (w.grown || w).dur, work = (w.grown || w).credit, spot = null;
       if (!w.own) { // other sessions may have covered part of its work by now
         var left = known[s.itemId].min1x - (credit[s.itemId] || 0);
         if (left <= DONE_EPSILON) return letGo(s);

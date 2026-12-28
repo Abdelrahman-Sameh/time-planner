@@ -420,6 +420,37 @@ test("a session that joined another part of its task on the way is as long as be
   assert.equal(p.list().find((x) => x.itemId === "c").dur, 40);
 });
 
+test("a placed session is as long as before when another change is taken back", () => {
+  const cases = [
+    [winter({ maxChunk: 0 }), [248, 65, 235, 50], [["t0", 1, 525, 1]], ["t0", 645, 610]],
+    [winter(), [218, 214], [["t1", 935, 770, 0]], ["t1", 645, 445, 2]],
+    [winter({ mode: "balanced" }), [186, 157, 43], [["t0", 645, 610, 0], ["t0", 695, 725, 0]], ["t0", 800, 975, 1]]
+  ];
+  for (const [r, mins, first, [id, at, to, days = 0]] of cases) {
+    const p = planner(r, mins.map((m, i) => task("t" + i, m))), all = () => p.list().map((s) => [s.itemId, s.date, s.at, s.dur, s.pinned]);
+    for (const [who, from, where, later] of first) { // sessions the user has placed, and which stay there
+      const s = p.list().find((x) => x.itemId === who && !x.pinned && (from === 1 || x.at === from));
+      p.move(s, { date: E.addDays(s.date, later), at: where });
+    }
+    p.lay();
+    const before = all(), s = p.list().find((x) => x.itemId === id && !x.pinned && x.at === at), gone = p.move(s, { date: E.addDays(s.date, days), at: to });
+    assert.notDeepEqual(all(), before);
+    p.move({ id: gone.id }, { date: s.date, at });
+    assert.deepEqual(all(), before);
+  }
+});
+
+test("a length the user chose stays, also while the plan happens to agree with it", () => {
+  const p = planner(rules({ week: everyDay("09:00", "19:00", 300) }), [task("a", 110), task("b", 60)]), first = p.at(0), auto = p.see();
+  const short = p.move(first, { dur: 82 }).id, all = () => p.list().map((s) => [s.itemId, s.date, s.at, s.dur, s.pinned]), before = all();
+  assert.deepEqual(before.slice(0, 2).map((s) => s.slice(2)), [[540, 82, true], [p.at(1).at, 28, false]]);
+  const rest = p.move(p.at(1), { at: 360 }).id; // the other 28 minutes go before it, so the planner would make it 82 by itself
+  p.move({ id: rest }, { at: before[1][2] });
+  assert.deepEqual(all(), before);
+  p.move({ id: short }, { dur: 110 }); // as long as the planner had it: nothing is left of the choice
+  assert.deepEqual([p.see(), p.list().filter((s) => s.pinned).length], [auto, 0]);
+});
+
 test("an event pushes work aside, and everything returns when the event is removed", () => {
   const q = [task("video", 134), task("practice", 60), task("next", 300)], p = planner(winter(), q), auto = JSON.stringify(p.see());
   p.event(12 * 60 + 50, 60);

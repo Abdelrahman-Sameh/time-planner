@@ -257,8 +257,8 @@
     var f = findSlot(id);
     if (!f) return;
     undoable("", function () {
-      var w = f.slot.pinned && f.slot.wish || f.slot, long = f.slot.dur + mins;
-      var out = use(moved(id, { date: f.day.date, at: f.slot.at, dur: Math.max(w.dur, f.slot.dur) + mins, credit: w.credit })), now = findSlot(out.id);
+      var w = f.slot.pinned && f.slot.wish && f.slot.wish.dur > f.slot.dur ? f.slot.wish : f.slot, long = f.slot.dur + mins; // all of it, if something cuts it off
+      var out = use(moved(id, { date: f.day.date, at: f.slot.at, dur: w.dur + mins, credit: w.credit })), now = findSlot(out.id);
       return now && now.slot.dur >= long ? E.fmtDuration(mins) + " added. Later work moves back" : "There is no room right after it, so the rest is planned next";
     });
   }
