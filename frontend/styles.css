@@ -357,6 +357,26 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--raised); font-fam
 
 /* --- Planner --- */
 #tab-planner > .row { margin-bottom: 16px; }
+/* --- Looking back on a week --- */
+.review-sum { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 2px 0 14px; }
+.review-sum strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.01em; }
+.review-cards { columns: 2 380px; column-gap: 14px; }
+.review-cards .card { margin: 0 0 14px; break-inside: avoid; }
+.review-cards ul { margin: 8px 0 0; padding-left: 18px; }
+.review-cards li { padding: 3px 0; overflow-wrap: anywhere; }
+.review-rows { margin-top: 10px; }
+.review-row { display: grid; grid-template-columns: 34px minmax(40px, 1fr) 118px; gap: 12px; align-items: center; padding: 6px 0; font-size: 0.93rem; }
+.by-subject .review-row { grid-template-columns: minmax(0, 1.2fr) minmax(40px, 1fr) 62px; }
+.review-row span { overflow-wrap: anywhere; }
+.review-row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.review-row.is-today span:first-child { color: var(--now); font-weight: 650; }
+.review-bar { position: relative; height: 10px; }
+.review-bar i, .review-bar b { position: absolute; left: 0; top: 0; bottom: 0; min-width: 3px; border-radius: 2px 4px 4px 2px; }
+.review-bar i, .key-plan { background: color-mix(in srgb, var(--muted) 34%, var(--surface)); }
+.review-bar b { background: var(--c, var(--done)); }
+.key-done { background: var(--done) !important; }
+.weeks-key .key-plan { margin-left: 10px; background: color-mix(in srgb, var(--muted) 34%, var(--surface)); }
+
 /* --- Habits to stop: the number of days is what counts, so it is the largest thing in the row --- */
 .habit { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 10px 0; }
 .habits .habit + .habit { border-top: 1px solid var(--line); }

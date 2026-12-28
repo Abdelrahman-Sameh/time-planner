@@ -16,6 +16,7 @@ Open it at `https://abdelrahman-sameh.github.io/time-planner/`, or run it locall
 - **Habits to stop:** the days since the last time, your best, how often, and when and why it usually happens.
 - **Adapts by itself:** unfinished work moves on after its day, sessions get the time they really take, and weekdays that never work out get lighter.
 - **Day, week, month and list views.** In the day and week calendar, drag a session to move it, drag its lower edge to change its length, tap to edit. The rest flows around it, and putting it back gives you the plan from before.
+- **Weekly review:** what got done, compared with the plan and with the week before.
 - **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
 - **Last-minute changes:** "Interruption", "Extra time", "Not today" and "Finished now".
 - **Rescheduling:** sessions you miss during the day move to your next free time in one click, and by themselves the next day. Finished sessions stay where they are.
@@ -94,6 +95,14 @@ For something you want to do less, or not at all. Add it in **Routines → Habit
 - **Forgot one, or pressed by mistake?** Choose another day and time in the window, or open **Every time** to change or remove an entry.
 
 Habits never move your sessions. They are the same in all your plans and on all your devices, and encrypted in the GitHub sync. Plan files and exports contain them in readable form, so think of that before you give one to somebody.
+
+### Looking back on a week
+
+**Schedule → Review** shows how a week went: what you finished, day by day next to what was planned, by subject, your routines and your habits to stop. The arrows lead to other weeks.
+
+- It is compared with the week before. While a week is still running, only the same days count, so that Monday is not compared with a whole week.
+- At the start of a new week, a notice on top sums up the last one. **See the week** opens it, **OK** closes the notice.
+- It counts the open plan. Work that you did only in another plan is in that plan's review.
 
 ### How it adapts
 

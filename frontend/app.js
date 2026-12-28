@@ -1,7 +1,7 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, H = window.PlannerHabits;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, H = window.PlannerHabits, V = window.PlannerReview;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
@@ -750,6 +750,8 @@
     if (unscheduled.length) {
       out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ". Add availability in Planner."));
     }
+    var week = lastWeekBanner();
+    if (week) out.push(week);
     box.replaceChildren.apply(box, out);
   }
 
@@ -1176,6 +1178,7 @@
       calSummary(dates.filter(function (d) { return d.slice(0, 8) === month; }));
       return;
     }
+    if (view === "review") return renderReview(names);
     count = view === "day" ? 1 : phone() ? 3 : 7;
     if (!calStart) calStart = count < 7 ? today : R.weekOf(today, state.rules.weekStart);
     for (i = 0; i < count; i++) dates.push(E.addDays(calStart, i));
@@ -1189,6 +1192,57 @@
       onMove: moveSlot, onOpen: openSlot, onCreate: newSlot, onRoutine: openRoutineDay
     });
   }
+  // --- Looking back on a week (the counting is in review.js) ---
+  /** "2h 10m more than in the week before", or "" if there is nothing to compare with. */
+  function versus(w) {
+    if (w.before < 0 || w.from > todayISO()) return "";
+    var more = w.done - w.before, then = w.running ? "on the same days of the week before" : "in the week before";
+    if (!w.before) return w.done ? "nothing " + then : "";
+    return Math.abs(more) < 10 ? "about as much as " + then : E.fmtDuration(Math.abs(more)) + (more > 0 ? " more than " : " less than ") + then;
+  }
+  function renderReview(names) {
+    var today = todayISO(), first = R.weekOf(calStart || today, state.rules.weekStart), w = V.week(state, first, today), text = versus(w);
+    var most = Math.max.apply(null, w.days.map(function (d) { return Math.max(d.done, d.planned); }).concat(60)), top = w.subjects.length ? w.subjects[0].mins : 1;
+    $("calTitle").textContent = prettyDate(w.from) + " – " + prettyDate(w.to);
+    $("calSummary").textContent = "";
+    function card(title, body) { return body && el("div", { class: "card" }, el("h2", {}, title), body); }
+    function fact(name, value) { return el("div", {}, el("dt", {}, name), el("dd", {}, value)); }
+    function bar(part, whole, cls) {
+      var b = el("div", { class: "review-bar " + (cls || ""), "aria-hidden": "true" }, whole > 0 && el("i", {}), part > 0 && el("b", {}));
+      if (whole > 0) b.firstChild.style.width = whole + "%";
+      if (part > 0) b.lastChild.style.width = part + "%";
+      return b;
+    }
+    var days = el("div", { class: "review-rows" }, w.days.map(function (d) {
+      var say = d.done && d.planned ? E.fmtDuration(d.done) + " of " + E.fmtDuration(d.planned) : d.done ? E.fmtDuration(d.done) : d.planned ? (d.date < today ? "0m of " : "") + E.fmtDuration(d.planned) + (d.date < today ? "" : " planned") : "–";
+      return el("div", { class: "review-row" + (d.date === today ? " is-today" : "") }, el("span", { title: prettyDate(d.date) }, DAY_NAMES[E.isoWeekday(d.date)]), bar(d.done / most * 100, d.planned / most * 100), el("span", {}, say));
+    }), el("div", { class: "weeks-key muted", "aria-hidden": "true" }, el("i", { class: "key-done" }), "Done", el("i", { class: "key-plan" }), "Planned"));
+    var subjects = w.subjects.length > 0 && el("div", { class: "review-rows by-subject" }, w.subjects.map(function (x) {
+      var story = storyOf(taskOf(x.slot));
+      return el("div", { class: "review-row" }, el("span", {}, story ? story.title : x.slot.track), bar(x.mins / top * 100, 0, colorOf(x.slot, names)), el("span", {}, E.fmtDuration(x.mins)));
+    }));
+    var done = w.finished.length > 0 && el("ul", {}, w.finished.slice(0, 8).map(function (x) { return el("li", {}, x.story ? el("strong", {}, "All of " + x.title) : x.title); }), w.finished.length > 8 && el("li", {}, "and " + (w.finished.length - 8) + " more"));
+    var routines = w.routines.length > 0 && el("dl", { class: "facts" }, w.routines.map(function (r) { return fact(r.title, r.done + " of " + r.total); }));
+    var habits = w.habits.length > 0 && el("dl", { class: "facts" }, w.habits.map(function (h) { return fact(h.title, (h.n ? times(h.n) : "Not once") + (h.before < 0 ? "" : ", " + (h.before ? h.before + "×" : "not once") + " the week before")); }));
+    $("calendar").replaceChildren(el("div", { class: "review" },
+      el("p", { class: "review-sum" }, el("strong", {}, w.from > today ? E.fmtDuration(w.days.reduce(function (a, d) { return a + d.planned; }, 0)) + " planned" : E.fmtDuration(w.done) + " done"), text && el("span", { class: "muted" }, (w.running ? "So far, " : "") + text)),
+      el("div", { class: "review-cards" }, card("Day by day", days), card("By subject", subjects), card("Finished", done), card("Routines", routines), card("Habits to stop", habits))));
+  }
+  function openReview(first) {
+    switchTab("schedule");
+    setView("review");
+    calStart = first;
+    renderSchedule();
+  }
+  /** On the first three days of a week: how the last one went. One tap, and it is gone for good. */
+  function lastWeekBanner() {
+    var today = todayISO(), first = R.weekOf(today, state.rules.weekStart), last = E.addDays(first, -7), key = "week:" + last;
+    if (today > E.addDays(first, 2) || state.rules.hushed[key] >= today) return null;
+    var w = V.week(state, last, today), text = versus(w);
+    function seen() { state.rules.hushed[key] = E.addDays(today, 7); changed(); }
+    return w.empty ? null : banner("", "Last week: " + E.fmtDuration(w.done) + " done" + (text ? ", " + text : "") + ".", "See the week", function () { seen(); openReview(last); }, "OK", seen);
+  }
+
   /** One day in numbers, for the month view and the line above the calendar. */
   /** The work of a day by subject, for the bars that show how full it is. */
   function partsOf(slots, names) {
@@ -1229,7 +1283,7 @@
       var at = calStart || todayISO();
       if (!dir) calStart = "";
       else if (view === "month") calStart = E.addDays(at.slice(0, 8) + "01", dir > 0 ? 32 : -1).slice(0, 8) + "01";
-      else calStart = E.addDays(at, dir * (view === "day" ? 1 : phone() ? 3 : 7));
+      else calStart = E.addDays(at, dir * (view === "day" ? 1 : phone() && view !== "review" ? 3 : 7));
       renderCalendar();
     };
   }
@@ -1248,11 +1302,11 @@
     if (hidden("schedule") || C.isDragging()) return;
     $("weekView").hidden = view === "list";
     $("listView").hidden = view !== "list";
-    $("calHelp").hidden = view === "month";
+    $("calHelp").hidden = view === "month" || view === "review";
     var mine = placedByUser().length;
     $("releaseAll").hidden = !mine;
     $("releaseAll").textContent = mine === 1 ? "Let the planner decide about the session you placed" : "Let the planner decide about all " + mine + " sessions you placed";
-    ["Day", "Week", "Month", "List"].forEach(function (v) { $("view" + v).classList.toggle("on", view === v.toLowerCase()); });
+    ["Day", "Week", "Month", "List", "Review"].forEach(function (v) { $("view" + v).classList.toggle("on", view === v.toLowerCase()); });
     if (view !== "list") return renderCalendar();
     var q = $("searchInput").value.trim().toLowerCase(), mode = $("filterMode").value, today = todayISO(), names = trackNames();
     var cards = [], month = "", most = Math.max.apply(null, state.schedule.map(function (d) { return d.slots.reduce(function (a, s) { return a + (s.itemId ? s.dur : 0); }, 0); }).concat(60));
@@ -2123,6 +2177,7 @@
     viewDay: function () { setView("day"); },
     viewWeek: function () { setView("week"); },
     viewMonth: function () { setView("month"); },
+    viewReview: function () { setView("review"); },
     newRoutine: function () { openRoutine(null); },
     newHabit: function () { openHabit(""); },
     viewList: function () { setView("list"); },

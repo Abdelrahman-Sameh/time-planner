@@ -119,6 +119,14 @@ The user wanted to note when a bad habit happens, see how often and how many day
 - Found on the way: Undo of a skipped routine did not hold when another plan or device already had it. Fixed for ticks and entries.
 - The format became version 9, so that a device with the older app stops syncing instead of dropping the habits. This was checked with both versions side by side.
 
+## 17. Weekly review (28 December)
+
+Proposed together with the habits, for daily use, and accepted by the user.
+
+- A week in numbers: done and planned per day, by subject, finished steps, routines and habits, next to the week before.
+- One notice in the first three days of a week, and never again for that week once it is read.
+- No new data: it counts what was already recorded, so it also works for earlier weeks.
+
 ## Where it stands
 
 As of 28 December 2026:

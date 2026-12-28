@@ -23,6 +23,7 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 | A kind of material to import | `KINDS` in `importer.js`, and a symbol `k-NAME` in `index.html` |
 | The Today screen | `renderToday`, `skyStrip`, `nowLine`, `renderWeekStrip` in `app.js` |
 | Day, week and month views | `calendar.js`; the list is `renderSchedule` in `app.js` |
+| The weekly review and its notice | `review.js` counts; `renderReview` and `lastWeekBanner` in `app.js` show it |
 | Colours, light and dark | Variables at the top of `styles.css`; the choice in `theme.js`; how they were made in [DECISIONS](DECISIONS.md#how-the-colours-were-made) |
 | How two devices are combined | `merge` in `store.js`, `receive` and `reconcile` in `app.js` |
 | What is the same in all plans | `facts`, `fits` and `put` in `shared.js`; passing it on is `share` in `app.js` |
@@ -194,6 +195,14 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `goFirst(state, item, opts)` | Way out: one task or story before everything else, if that helps |
 | `applyWay(state, way)` | Writes the chosen one into the plan |
 
+### review.js
+
+`window.PlannerReview`, `V` in `app.js`. Pure.
+
+| Function | Does |
+|---|---|
+| `week(state, first, today)` | The week that begins on `first`: days, subjects, what was finished, routines, habits, and the week before |
+
 ### library.js
 
 `window.PlannerLibrary`. The set of plans in browser storage.
@@ -262,6 +271,7 @@ Everything on the page. Exposes nothing. In this order:
 | Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `later` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
+| Looking back on a week | `renderReview`, `versus`, `openReview`, `lastWeekBanner` |
 | Planner | `renderPlanner`, `renderDays`, `periodRow`, `openDay`, `renderPrayers`, `renderTasks`, `renderStories`, `renderCategories` |
 | Import | `importFiles`, `previewText`, `renderPreview` |
 | Plans and files | `showPlan`, `addPlan`, `swapPlan`, `deletePlans`, `renderPlans`, `showFiles` |

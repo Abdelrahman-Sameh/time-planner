@@ -44,6 +44,8 @@ Why the planner is built the way it is. How it works is in [CLAUDE.md](../CLAUDE
 | Habits to stop are not routines | A routine asks "done today?" once a day. A bad habit can happen many times or never, and the time in between is what counts. |
 | "It happened" opens a small window | Two taps instead of one, but the time can be corrected and the reason is caught while it is fresh. Without it, the app could count but not help. |
 | No red, no praise, no lost medals | The number starts again, the best time and the history stay. Shame makes people stop writing it down, and then the numbers are worth nothing. |
+| The weekly review is a view, not a report that is sent | It is always there, for every week, and needs no server. One notice at the start of a week is enough to bring it to mind. |
+| A running week is compared with the same days | Compared with a whole week, every Monday would look like a failure. |
 | Adapt alone, or only suggest? | The app changes what it planned itself (when, how long, how much). What the person typed changes only after they accept a suggestion, with Undo. |
 | Due dates move only on request | The app cannot tell a target from a booked exam. It lists what would move, and a real deadline can be unticked. |
 | Ways out are worked out before the choice | "Add time" is easy to say, but only the result shows whether ten minutes or two hours are meant. It takes about a second on a plan with 600 sessions. |

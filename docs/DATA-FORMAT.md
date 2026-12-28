@@ -71,7 +71,7 @@ One object per plan. An exported file and a plan file in the save folder hold ex
 | `prayer` | | Place, method and lengths |
 | `learn` | true | Adapt to the user |
 | `boost` | | Extra time to meet a due date: `{ until, mins }` per day |
-| `hushed` | | Suggestions answered with "Not now": `{ key: until date }` |
+| `hushed` | | Suggestions answered with "Not now", and weekly notices that were read: `{ key: until date }` |
 | `routines` | | Things that repeat |
 | `habits` | | Habits to stop |
 | `blocks` | lunch | Busy times that repeat |
