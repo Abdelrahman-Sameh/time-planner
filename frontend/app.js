@@ -436,10 +436,12 @@
     });
   }
   function takeDayOff(date) {
+    var today = date === todayISO();
     undoable(prettyDate(date) + " is now a day off", function () {
       state.rules.days[date] = Object.assign({}, state.rules.week[E.isoWeekday(date)], { on: false, extra: false });
       state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.wish && s.wish.date === date && !s.done) s.wish.off = true; }); });
-      replan();
+      if (today) E.missedSlots(state.schedule, date, nowMin()).forEach(E.release); // nothing stays, not even what was missed earlier
+      replan(today ? { leaveMissed: false } : null);
     });
   }
   function usualDay(date) {
