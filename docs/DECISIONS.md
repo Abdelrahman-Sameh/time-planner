@@ -84,7 +84,7 @@ The subject colours were chosen in OKLCH, a colour space in which equal numbers 
 | `--tint`, the background of a block | 0.335, 0.05 | 0.93, about 0.04 |
 | `--ink`, text on a block | 0.95, 0.02 | 0.33, about 0.07 |
 
-Grey (`c7`) has the same lightness and hardly any strength. Contrast is at least 7.4 for `--c` on dark surfaces, 4.7 on light ones, and 9.8 for text on a block. A new subject colour takes the same lightness and strength with another hue; then measure it.
+Grey (`c7`) has the same lightness and hardly any strength. Contrast is at least 6.9 for `--c` on dark surfaces, 4.7 on light ones, and 9.8 for text on a block. A new subject colour takes the same lightness and strength with another hue; then measure it.
 
 ## Known limits
 

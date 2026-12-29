@@ -23,7 +23,7 @@ Where to find what, and where to change it. How the parts connect is in [ARCHITE
 | Earlier versions, and what is kept before a big change | `versions.js`; `keepVersion`, `undoable` and `goBack` in `app.js` |
 | What happens on a new day | `newDay` in `app.js`, `closeDays` in `adapt.js` |
 | A kind of material to import | `KINDS` in `importer.js`, and a symbol `k-NAME` in `index.html` |
-| The Today screen | `renderToday`, `skyStrip`, `nowLine`, `renderWeekStrip` in `app.js` |
+| The Today screen | `renderToday`, `dayCard` with `nowLine` and `skyStrip`, `renderWeekStrip` in `app.js` |
 | Day, week and month views | `calendar.js`; the list is `renderSchedule` in `app.js` |
 | The weekly review and its notice | `review.js` counts; `renderReview` and `lastWeekBanner` in `app.js` show it |
 | Colours, light and dark | Variables at the top of `styles.css`; the choice in `theme.js`; how they were made in [DECISIONS](DECISIONS.md#how-the-colours-were-made) |

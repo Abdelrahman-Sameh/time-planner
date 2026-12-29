@@ -1,6 +1,6 @@
 # Status
 
-Checked on 29 December 2026. Rewrite this page after every finished task; it is not a log. What was done earlier is in [HISTORY](HISTORY.md).
+Checked on 30 December 2026. Rewrite this page after every finished task; it is not a log. What was done earlier is in [HISTORY](HISTORY.md).
 
 **Current goal:** everyday use on a computer and a phone. No new feature until a week or two of use shows what is missing.
 
@@ -24,7 +24,7 @@ Nothing.
 
 ## Next steps
 
-1. After an update to format 10: reload the app on **every** device before editing. An older app stops syncing until then.
+1. Every device needs the version with format 10 before anything is edited there. An older app stops syncing until it is reloaded.
 2. Remove Firebase once nobody uses it ([steps](OPERATIONS.md#retire-firebase)).
 3. An idea to decide on: on wide screens, the tabs on the left instead of on top. The phone keeps them at the bottom.
 4. Later, perhaps a phone app ([ideas](DECISIONS.md#possible-next-steps)).

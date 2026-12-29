@@ -4,7 +4,7 @@ Turns a list of tasks into a day-by-day schedule that fits the hours you actuall
 
 **Open it:** https://abdelrahman-sameh.github.io/time-planner/ (on a phone, use "Add to Home Screen")
 
-![Today: the next session, the day under a sky strip, and the list of sessions, prayers and routines](docs/images/today.png)
+![Today: a card with the next session and the day under the sky, and the list of sessions, prayers and routines](docs/images/today.png)
 
 ## Start here
 
