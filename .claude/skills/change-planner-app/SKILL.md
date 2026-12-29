@@ -1,5 +1,5 @@
 ---
-name: planner-feature
+name: change-planner-app
 description: Workflow for changing this planner app safely - code, tests, browser check, docs, push and how the user takes it live. Use when adding a feature or fixing a bug in this repo.
 ---
 
@@ -34,5 +34,5 @@ Read first, in `docs/`:
    - For a bug: repeat it with the reported steps and write a failing test before fixing it.
 4. **Docs, in the same commit.** `CLAUDE.md` for rules of the code, the feature list in `README.md` for a new feature, and in `docs/`: `USER-GUIDE.md` for everything a user sees, `DEVELOPING.md` for a new way of working, a row in `REQUIREMENTS.md` for a new wish with its test, in `CODE-MAP.md` for a public function, in `DATA-FORMAT.md` for a field or key, in `DECISIONS.md` for a choice; a section in `HISTORY.md` for a finished stage; a line in `LESSONS.md` for a mistake. `tests/docs.test.js` finds missing functions, fields, keys, folders and dead links, but not sentences that are no longer true.
 5. **Check what you commit.** The repo is public: no plan files, CSVs, room IDs, Firebase config or private links, and no real hours, city or habits of a person in examples, tests, docs or pictures. If a screen in `docs/images/` changed, make the pictures again from the example plan and look at each one.
-6. **Ask, then push** only `git push origin master`; one yes covers one push. **After it**, run `bash .claude/skills/planner-feature/check-live.sh`. It waits for GitHub Pages and compares every live file with the commit.
+6. **Ask, then push** only `git push origin master`; one yes covers one push. **After it**, run `bash .claude/skills/change-planner-app/check-live.sh`. It waits for GitHub Pages and compares every live file with the commit.
 7. **Tell the user what to do**: export the plan first, then reload every device before editing if the format changed. State what was not tested, such as a real iPhone or a real Firebase project.

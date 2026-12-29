@@ -162,8 +162,8 @@ Start it in the project folder. It reads `CLAUDE.md` by itself and finds the res
 
 | Skill | For |
 |---|---|
-| `planner-feature` | Changing the app: the process above as a checklist |
-| `build-plan` | Making a plan file from a course folder, a list or goals |
+| `change-planner-app` | Changing the app: the process above as a checklist |
+| `build-plan-file` | Making a plan file from a course folder, a list or goals |
 
 What makes a request work well:
 

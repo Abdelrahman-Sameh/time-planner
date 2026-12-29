@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Generic time planner: a static, dependency-free web app (vanilla JS, no build step, no package.json) that schedules a task list into the user's available hours. GitHub Pages serves it from `master` / root, so pushing to `master` deploys. `index.html` and `sw.js` must stay at the root, with relative asset paths.
 
-`docs/README.md` says what is documented where: `USER-GUIDE.md` (every feature, for users), `DEVELOPING.md` (the process of a change, recipes, finding a fault), `REQUIREMENTS.md` (what the user asked for and which test protects it), `STRUCTURE.md` (folders, repositories, where a new file goes), `CODE-MAP.md` (which function to change), `DATA-FORMAT.md` (every field and storage key), `DECISIONS.md` (why), `OPERATIONS.md` (going live, sync problems, moving), `TESTING.md`, `HISTORY.md`, and `LESSONS.md` (read "Planning and state" before changing the scheduler). `tests/docs.test.js` fails when a function, field, key or folder is missing from them. Skills in `.claude/skills/`: `build-plan` (make a plan file) and `planner-feature` (change the app). The repo is public: never commit personal plans, links, room IDs or Firebase config, nor the owner's real hours, city or habits in examples, tests or docs.
+`docs/README.md` says what is documented where: `USER-GUIDE.md` (every feature, for users), `DEVELOPING.md` (the process of a change, recipes, finding a fault), `REQUIREMENTS.md` (what the user asked for and which test protects it), `STRUCTURE.md` (folders, repositories, where a new file goes), `CODE-MAP.md` (which function to change), `DATA-FORMAT.md` (every field and storage key), `DECISIONS.md` (why), `OPERATIONS.md` (going live, sync problems, moving), `TESTING.md`, `HISTORY.md`, and `LESSONS.md` (read "Planning and state" before changing the scheduler). `tests/docs.test.js` fails when a function, field, key or folder is missing from them. Skills in `.claude/skills/`: `build-plan-file` (make a plan file) and `change-planner-app` (change the app). The repo is public: never commit personal plans, links, room IDs or Firebase config, nor the owner's real hours, city or habits in examples, tests or docs.
 
 Keep it generic: no built-in courses, categories or personal routines in the code. Presets belong in `TEMPLATES` / `BLOCK_PRESETS` in `store.js`, full plans in `examples/`.
 
@@ -17,7 +17,7 @@ python -m http.server 5500                      # serve (service worker and sync
 node --test                                     # all tests
 node --test --test-name-pattern="merge"         # tests matching a name
 node --check frontend/app.js                    # syntax check; app.js has no unit tests
-bash .claude/skills/planner-feature/check-live.sh   # after a push: compare the live site with the commit
+bash .claude/skills/change-planner-app/check-live.sh   # after a push: compare the live site with the commit
 ```
 
 There is no linter. Tests load the browser scripts by setting `global.window = {}` before `require`.

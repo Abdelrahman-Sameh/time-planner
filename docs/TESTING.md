@@ -5,9 +5,9 @@
 | Unit tests | `node --test` | Prayer times, special times, routines, scheduling, moves taken back, import, merging, plan sets, encryption and conflicts against a pretend GitHub. `habits.test.js` covers the counter and its entries, `review.test.js` the weekly numbers. `shared.test.js` lets two devices with several plans change things at random; `SEED=1000 RUNS=300` tries other sequences |
 | Documents | `node --test tests/docs.test.js` (part of `node --test`) | Links, functions, fields, storage keys, folders and names in `docs/` match the code |
 | Syntax | `node --check frontend/app.js` | `app.js` has no unit tests |
-| Plan files | `node .claude/skills/build-plan/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
+| Plan files | `node .claude/skills/build-plan-file/check-plan.js FILE` | Overlaps, prayers, missing or late work, order of the stories |
 | Browser checks | See below | Everything in `app.js`: clicks, dragging, dialogs, reloads, sync |
-| Live site | `bash .claude/skills/planner-feature/check-live.sh` | The published files are the tested ones |
+| Live site | `bash .claude/skills/change-planner-app/check-live.sh` | The published files are the tested ones |
 
 The browser checks are not in this repository, because they use private plan files. The owner keeps them beside it, see [STRUCTURE](STRUCTURE.md). The recipe below is enough to write them again.
 

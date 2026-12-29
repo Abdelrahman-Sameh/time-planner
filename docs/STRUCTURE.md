@@ -19,12 +19,13 @@ A private folder holds the public one. That way `git add` inside `time-planner/`
 ```
 PROJECT FOLDER                    private, backed up to a private repository
 ├── README.md, CLAUDE.md          map of the folder, for people and for Claude Code
+├── .claude/skills/               private steps: backup, browser checks
 ├── my-notes/                     notes, old plans, browser checks that need real plans
-│   ├── drive/                    lists of private course files
+│   ├── course-lists/             lists of private course files
 │   ├── new-plans/                plan files made for importing
 │   ├── old-plans/, test-plans/
 │   └── scripts/                  browser checks, plan builder, backup
-├── plans-to-import/              the save folder: plan files the app writes
+├── saved-plans/                  the save folder: plan files the app writes
 │
 └── time-planner/                 PUBLIC: this repository
     ├── index.html                all screens, dialogs and symbols
@@ -35,7 +36,7 @@ PROJECT FOLDER                    private, backed up to a private repository
     ├── tests/                    tests for `node --test`
     ├── docs/                     this documentation; `images/` holds the pictures of the guide
     ├── examples/                 a complete plan with neutral values
-    ├── .claude/skills/           steps for Claude Code: planner-feature, build-plan
+    ├── .claude/skills/           steps for Claude Code: change-planner-app, build-plan-file
     ├── README.md                 front page: what it is, and where to read on
     ├── CLAUDE.md                 rules for the code, read by Claude Code
     └── .gitattributes, .gitignore

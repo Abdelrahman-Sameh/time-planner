@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares every file of the live GitHub Pages site with the latest commit.
-# Usage: bash .claude/skills/planner-feature/check-live.sh [address]
+# Usage: bash .claude/skills/change-planner-app/check-live.sh [address]
 # Waits up to about a minute for a new deployment. Exits with 1 if something still differs.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 

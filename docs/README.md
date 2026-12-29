@@ -32,7 +32,7 @@ Every page answers one kind of question. Start with the row that matches what yo
 
 **Coming back after a break, or starting a new chat?** Read "Where it stands" in [HISTORY](HISTORY.md#where-it-stands), then REQUIREMENTS, then the row above that fits the task. CLAUDE.md is loaded by itself.
 
-Working with Claude Code, two skills in `.claude/skills/` hold the steps: `planner-feature` (change the app) and `build-plan` (make a plan file).
+Working with Claude Code, two skills in `.claude/skills/` hold the steps: `change-planner-app` (change the app) and `build-plan-file` (make a plan file).
 
 ## Keeping this up to date
 

@@ -25,7 +25,7 @@ There is no server, and nothing to pay or renew except the GitHub key, if it has
 5. Push only this branch: `git push origin master`. Never `--tags`, `--all` or `--mirror`, because old local tags can hold private versions. The site changes within about two minutes.
 6. Compare the live files with the commit:
    ```bash
-   bash .claude/skills/planner-feature/check-live.sh
+   bash .claude/skills/change-planner-app/check-live.sh
    ```
 7. **On every device:** wait for **Synced**, then reload the computer, and close and reopen the phone app. If the format changed, do this before editing anything.
 8. Save the private files too, if they changed ([below](#keep-the-private-files-safe)).

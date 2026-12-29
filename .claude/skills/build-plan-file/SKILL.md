@@ -1,5 +1,5 @@
 ---
-name: build-plan
+name: build-plan-file
 description: Build or change a ready-to-import plan JSON for this planner from a course folder, Google Drive folder, CSV, playlist or list of goals. Use when the user wants a new plan, another plan file, a different subject order, or series versus parallel advice.
 ---
 
@@ -10,7 +10,7 @@ The result is a JSON file the user loads with **Settings → Import a plan or ba
 ## 1. Get the material
 
 - Local folder: list it. CSV or text: `PlannerImporter.textToTasks(text, rules, today)`.
-- Private Google Drive folder: you cannot open it. Give the user `list-drive.gs` from this folder with their folder ID filled in; they run it at script.google.com and save `drive-plan.csv` in the private folder beside this repository, `../my-notes/drive/`.
+- Private Google Drive folder: you cannot open it. Give the user `list-drive.gs` from this folder with their folder ID filled in; they run it at script.google.com and save `drive-plan.csv` in the private folder beside this repository, `../my-notes/course-lists/`.
 - Ask only for what changes the plan: what is already finished, the order, and any deadline.
 
 ## 2. Structure it
@@ -38,7 +38,7 @@ Write a Node script outside the repo. Set `global.window = {}`, require `fronten
 ## 4. Check it
 
 ```bash
-node .claude/skills/build-plan/check-plan.js path/to/plan.json
+node .claude/skills/build-plan-file/check-plan.js path/to/plan.json
 ```
 
 It must report 0 problems. For a series plan, also check that the story order is the requested one.

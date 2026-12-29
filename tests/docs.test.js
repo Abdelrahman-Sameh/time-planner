@@ -12,7 +12,7 @@ const loaded = Object.fromEntries(PURE.map((f) => {
   require("../frontend/" + f + ".js");
   return [f + ".js", window[Object.keys(window).find((k) => !before.includes(k))]];
 }));
-const DOCS = ["README.md", "CLAUDE.md", ...["docs", ".claude/skills/planner-feature", ".claude/skills/build-plan"]
+const DOCS = ["README.md", "CLAUDE.md", ...["docs", ".claude/skills/change-planner-app", ".claude/skills/build-plan-file"]
   .flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith(".md")).map((f) => d + "/" + f))];
 
 /** The part of a document under a heading, up to the next heading. */

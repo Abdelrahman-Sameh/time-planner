@@ -79,7 +79,7 @@ Grey (`c7`) has the same lightness and hardly any strength. Contrast is at least
 - Learning needs history: about 5 finished sessions per category, or a few weeks per weekday. It knows only what is ticked in the app.
 - Notifications work only while the app is open. The calendar export covers reminders until then.
 - Some video formats and compressed PDFs do not reveal their length; the import preview marks them.
-- Private cloud folders cannot be read by the app. List them with the script in `.claude/skills/build-plan/` and import the CSV.
+- Private cloud folders cannot be read by the app. List them with the script in `.claude/skills/build-plan-file/` and import the CSV.
 
 ## Possible next steps
 
