@@ -54,10 +54,10 @@ test("docs: every folder and file at the top of the repository is explained", (t
 });
 
 test("docs: every module is described, loaded and kept for offline use", () => {
-  const map = read("docs/CODE-MAP.md"), claude = read("CLAUDE.md"), page = read("index.html"), offline = read("sw.js");
+  const map = read("docs/CODE-MAP.md"), parts = read("docs/ARCHITECTURE.md"), page = read("index.html"), offline = read("sw.js");
   for (const f of MODULES) {
     assert.ok(map.includes("### " + f), "CODE-MAP: " + f);
-    for (const [name, text] of [["CLAUDE.md", claude], ["index.html", page], ["sw.js", offline]]) assert.ok(text.includes("frontend/" + f), name + ": " + f);
+    for (const [name, text] of [["ARCHITECTURE.md", parts], ["index.html", page], ["sw.js", offline]]) assert.ok(text.includes("frontend/" + f), name + ": " + f);
   }
 });
 
@@ -87,6 +87,13 @@ test("docs: the data format lists exactly the fields of a plan", () => {
   assert.deepEqual(Object.keys(s.wish.home).sort(), ["at", "credit", "date", "dur"]);
   for (const f of ["docs/DATA-FORMAT.md", "CLAUDE.md"]) assert.match(read(f), new RegExp("version " + p.version + "\\b"), f);
   assert.ok(section(doc, "Versions").includes("\n| " + p.version + " |"));
+});
+
+test("docs: the pages that every chat reads stay short, and every decision has a date", () => {
+  for (const [f, most] of [["CLAUDE.md", 150], ["docs/STATUS.md", 60]]) assert.ok(read(f).trimEnd().split("\n").length <= most, f + " has more than " + most + " lines");
+  const rows = section(read("docs/DECISIONS.md"), "Decisions").split("\n").filter((l) => l.startsWith("| ")).slice(1);
+  assert.ok(rows.length > 50);
+  for (const l of rows) assert.match(l, /^\| (\d{4}-\d\d-\d\d|TO CONFIRM) \| /);
 });
 
 test("docs: every storage name in the code is documented", () => {

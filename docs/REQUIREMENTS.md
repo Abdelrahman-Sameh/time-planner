@@ -84,8 +84,4 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | A colour per subject, freely chosen | Stories, categories | `every story has a colour` |
 | Friendly to look at and quick | Today: sky, timeline, week strip | Pictures of every screen; speed script |
 
-## Open
-
-- **Never tested by the makers:** a real iPhone, and notifications while the app is closed (not possible without a phone app).
-- **For whoever uses it:** calculated times can differ by a few minutes from a local timetable, and the first day of Ramadan or an Eid by a day. Both can be corrected under **Planner → Days and times**.
-- **Later:** remove Firebase once nobody uses it ([steps](OPERATIONS.md#retire-firebase)); a phone app ([ideas](DECISIONS.md#possible-next-steps)).
+What is still open is in [STATUS](STATUS.md#known-problems).

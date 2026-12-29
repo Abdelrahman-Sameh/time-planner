@@ -136,18 +136,13 @@ The user asked for everything to be documented in a clear structure: the informa
 - [DEVELOPING](DEVELOPING.md): setting up a computer, the process from a wish to a live change, recipes, and where to look when something fails.
 - The steps for going live now include the search for private data and the owner's yes, which had only been written in the skills.
 
-## Where it stands
+## 19. Clear names and a status page (29 December)
 
-As of 29 December 2026:
+The user wanted any new chat to be able to continue without explanations, and better names.
 
-| Part | State |
-|---|---|
-| App | Live and free, used on a computer and a phone |
-| Data format | Version 9 |
-| Sync | Through a private GitHub repository. Saves in the new format have arrived there |
-| Firebase | Still in the code, to be removed once nobody uses it |
-| Tests | Unit tests, a test for these documents, and browser checks beside the repository |
-| Open points | [REQUIREMENTS](REQUIREMENTS.md#open) |
-| Known limits | [DECISIONS](DECISIONS.md#known-limits) |
+- [STATUS](STATUS.md) says in one page what is going on and what is next. It took over the table that stood here and the open points from the requirements.
+- [ARCHITECTURE](ARCHITECTURE.md) took the modules, the path of a change and the sync out of three other files. `CLAUDE.md` now holds rules only.
+- The skills are called after what they do: `change-planner-app` and `build-plan-file`. The browser checks beside the repository lost their numbers, and the save folder is no longer called "plans to import".
+- Every decision has a date.
 
-Update this table with every finished stage.
+What is going on now is in [STATUS](STATUS.md).

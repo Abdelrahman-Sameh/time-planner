@@ -14,6 +14,7 @@ Every page answers one kind of question. Start with the row that matches what yo
 | I want to | Read |
 |---|---|
 | Set up a computer, know the process, follow a recipe | [DEVELOPING](DEVELOPING.md) |
+| Understand how the parts connect | [ARCHITECTURE](ARCHITECTURE.md) |
 | Know the rules of the code before changing it | [CLAUDE.md](../CLAUDE.md) |
 | Find the function to change | [CODE-MAP](CODE-MAP.md) |
 | Look up a field, a storage key or a format version | [DATA-FORMAT](DATA-FORMAT.md) |
@@ -30,7 +31,7 @@ Every page answers one kind of question. Start with the row that matches what yo
 | See how the project got here, step by step | [HISTORY](HISTORY.md) |
 | Start a similar project, or avoid mistakes made here | [LESSONS](LESSONS.md) |
 
-**Coming back after a break, or starting a new chat?** Read "Where it stands" in [HISTORY](HISTORY.md#where-it-stands), then REQUIREMENTS, then the row above that fits the task. CLAUDE.md is loaded by itself.
+**Coming back after a break, or starting a new chat?** Read [STATUS](STATUS.md), then the row above that fits the task. CLAUDE.md is loaded by itself.
 
 Working with Claude Code, two skills in `.claude/skills/` hold the steps: `change-planner-app` (change the app) and `build-plan-file` (make a plan file).
 
@@ -44,11 +45,13 @@ Each fact has one home. Change it there, and link to it from elsewhere.
 | A picture no longer looks like the app | `docs/images/`, see [Pictures](TESTING.md#pictures-for-the-guide) |
 | A wish of the user | A row in REQUIREMENTS, with the test that protects it |
 | A rule for the code | CLAUDE.md |
+| What is going on, what is next | STATUS, rewritten after every finished task |
+| A module, or how parts connect | ARCHITECTURE |
 | A public function, a field or key, a folder | CODE-MAP, DATA-FORMAT, STRUCTURE |
 | A way of working, a recipe | DEVELOPING |
 | A step to run the app, a new kind of problem | OPERATIONS |
 | A choice between options | A row in DECISIONS |
-| A finished stage | A section in HISTORY, and "Where it stands" |
+| A finished stage | A section in HISTORY |
 | A mistake worth remembering | LESSONS |
 
 `node --test` compares these documents with the code: links, functions, fields, storage keys, folders, names of buttons and tests. It cannot tell whether a sentence is still true, so read the page you are changing.

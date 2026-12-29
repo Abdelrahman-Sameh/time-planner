@@ -5,13 +5,12 @@ How to change Time Planner: from a fresh computer, through the path of a change,
 | Part | What is in it |
 |---|---|
 | [Set up](#set-up) | What to install, and the first run |
-| [How the app works](#how-the-app-works) | The one-page picture |
 | [The process](#the-process) | Eight steps from a wish to a live change |
 | [Recipes](#recipes) | A setting, a field, a view, a module, and more |
 | [Finding a fault](#finding-a-fault) | Where to look first |
 | [Working with Claude Code](#working-with-claude-code) | What it reads, and how to ask |
 
-The rules of the code are in [CLAUDE.md](../CLAUDE.md). Read its parts "State" and "Scheduling" once before the first change.
+How the parts connect is in [ARCHITECTURE](ARCHITECTURE.md), and the rules of the code are in [CLAUDE.md](../CLAUDE.md). Read its parts "State" and "Scheduling" once before the first change.
 
 ## Set up
 
@@ -36,25 +35,6 @@ There is no build step. Change a file, reload the page, and you see the result.
 - Set the commit address once, or your email becomes public: `git config user.email "ID+NAME@users.noreply.github.com"`. GitHub shows yours in the settings of your account, on the page **Emails**.
 
 Publishing your own copy: fork the repository or push it to a new public one, and switch on GitHub Pages for branch `master`, folder `/ (root)`. The app needs no other setting; only the two links to the user guide in `index.html` still lead to this repository. More in [OPERATIONS](OPERATIONS.md).
-
-## How the app works
-
-```text
-Tasks and stories
-Hours, special times, prayers, routines
-Finished sessions and appointments       ──►  generateSchedule  ──►  days with sessions
-Sessions the user moved                                         └─►  work that found no time
-        ▲                                                                 │
-        └────────────────  the user ticks or moves something  ◄───────────┘
-```
-
-- **One object, `state`, is the open plan.** Its fields are in [DATA-FORMAT](DATA-FORMAT.md).
-- **The schedule is always worked out from the inputs**, never patched. That is why every change can be taken back.
-- **Modules** are plain scripts. Sixteen hold logic or draw one part, and `app.js` holds the page: state, screens, windows, saving and sync. [CODE-MAP](CODE-MAP.md) lists every function, and begins with "I want to change … go to …".
-- **Everything that comes in** (storage, files, cloud) passes through `normalize()`, which also converts old formats.
-- **There is no server.** Plans are in the browser, and encrypted in a private repository if the user syncs.
-
-The way of a click through the code is in [CODE-MAP](CODE-MAP.md#path-of-a-change).
 
 ## The process
 
@@ -126,7 +106,7 @@ Like routines and habits: something that belongs to the person and gets entries 
 1. `frontend/NAME.js`, wrapped like the others: `window.PlannerNAME = (function () { … return { … }; })();`. Older syntax (`var`, `function`) as in the other files.
 2. A `<script>` in `index.html`, after what it needs and before `app.js`.
 3. `FILES` in `sw.js`, or the app no longer starts offline.
-4. A section in [CODE-MAP](CODE-MAP.md#modules) with every public function, a line in CLAUDE.md, and the name in `PURE` in `tests/docs.test.js`.
+4. A section in [CODE-MAP](CODE-MAP.md#modules) with every public function, a line in [ARCHITECTURE](ARCHITECTURE.md#modules), and the name in `PURE` in `tests/docs.test.js`.
 
 ### A new kind of material to import
 
@@ -170,6 +150,6 @@ What makes a request work well:
 - **Say what you want to be able to do**, not how to build it: "I want to see how often I skipped my run".
 - **For a fault:** what you did, what you expected, what happened. A screenshot helps; hide keys, passcodes and setup codes.
 - **For a new course:** the folder, a list or a link, where it belongs in the order, and any real deadline.
-- **After a break:** "Read `docs/README.md` and go on" is enough. What is finished and what is open is in [HISTORY](HISTORY.md#where-it-stands) and [REQUIREMENTS](REQUIREMENTS.md#open).
+- **After a break:** "Read the status and go on" is enough. What is finished and what is next is in [STATUS](STATUS.md).
 
 It asks before each push, because pushing changes the live site. One yes covers one push.

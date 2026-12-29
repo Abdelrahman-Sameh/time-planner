@@ -1,6 +1,6 @@
 # Code map
 
-Where to find what, and where to change it. The rules behind the code are in [CLAUDE.md](../CLAUDE.md), the fields in [DATA-FORMAT](DATA-FORMAT.md), the folders in [STRUCTURE](STRUCTURE.md).
+Where to find what, and where to change it. How the parts connect is in [ARCHITECTURE](ARCHITECTURE.md), the rules behind the code in [CLAUDE.md](../CLAUDE.md), the fields in [DATA-FORMAT](DATA-FORMAT.md), the folders in [STRUCTURE](STRUCTURE.md).
 
 `tests/docs.test.js` checks that every module and every public function is listed here.
 
@@ -31,17 +31,6 @@ Where to find what, and where to change it. The rules behind the code are in [CL
 | Files on the computer | `autosave.js` |
 | What works offline | `FILES` in `sw.js` |
 | Which addresses the page may contact | Content-Security-Policy in `index.html` |
-
-## Path of a change
-
-1. A click or typing changes `state` in `app.js`: `changed()`, `inputsChanged()` for rules and tasks, or `undoable()` for what removes or replans.
-2. If planning is affected, `E.generateSchedule(A.rules(state), S.planQueue(state), state.schedule, clock())` works out the schedule.
-3. `save()` marks what changed (`F.note`) and counts `rev` up. `persist()` writes to browser storage and to the plan file.
-4. With sync, `push()` sends the plan after a pause: 5 seconds for GitHub.
-5. `renderAll()` draws the visible tab.
-6. If the change concerns all plans, `share()` passes it on after 0.4 seconds and lays out the plans it reached.
-
-Coming in: `check()` or `watch()` finds news, `receive()` validates and merges, and the plan is drawn once nobody is typing (`whenIdle`).
 
 ## Modules
 
