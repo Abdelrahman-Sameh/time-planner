@@ -28,7 +28,7 @@ window.PlannerTheme = (function () {
   function apply() {
     var light = isLight(), meta = document.querySelector("meta[name=theme-color]");
     root.dataset.theme = light ? "light" : "dark";
-    if (meta) meta.content = light && !onHomeScreen ? "#edf1f3" : "#12171c"; // the page colour, so that the phone's status bar belongs to it
+    if (meta) meta.content = light && !onHomeScreen ? "#edf1f3" : "#0c0d0f"; // the page colour, so that the phone's status bar belongs to it
     return light;
   }
   function set(c) { write(KEY, c); return apply(); }

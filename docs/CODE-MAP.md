@@ -285,7 +285,7 @@ Everything on the page. Exposes nothing. In this order:
 | The order of the stories | `openOrder`, `reorder`, `moveStory`, `drawOrder`, `saveOrder`, `sortable` |
 | Earlier versions | `keepVersion`, `keepDay`, `showVersions`, `versionRow`, `goBack`, `renderDeleted` |
 | Due dates that move by themselves | `followDates`, `followedBanner` |
-| Today | `renderToday`, `renderWeekStrip`, `skyStrip`, `nowLine` |
+| Today | `renderToday`, `renderWeekStrip`, `dayCard`, `nowLine`, `skyStrip`, `fitNames` |
 | Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `resisted`, `later` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |

@@ -13,6 +13,7 @@ Checked on 29 December 2026. Rewrite this page after every finished task; it is 
 
 ## Done recently
 
+- A neutral black theme, a new font, and one card for now and the day on Today
 - Another order of the stories by dragging or swapping, stories set aside, real deadlines
 - Earlier versions of a plan on the device, and deleted plans that can come back
 - Habits: limits and resisted urges. Due dates that follow the work, if switched on

@@ -6,6 +6,10 @@ The date is the day a decision was first written down.
 
 | Since | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Neutral black instead of blue-grey, in three clear steps | The owner found the dark theme dull. Without a tint, subjects and the amber "now" stand out more. Not pure black: white text on it seems to glow, and cards could not be told apart. |
+| 2026-12-29 | One card for now and the day, with names | The sky was large and bright, but said nothing in words. Now it is a slim line with the prayers over it and the sessions under it by name. A tap opens a session. |
+| 2026-12-29 | Notices and special days are marked by a dot or amber text, not by a coloured box | A little amber on dark grey turns brown. |
+| 2026-12-29 | The font is Geist | Modern, and its digits are easy to tell apart in an app full of times. Open Font License, 29 KB. |
 | 2026-12-29 | A new order of the stories moves their due dates too | Due dates decide what comes first. If they stayed, dragging would change nothing or make everything late. Each story keeps the days it had to spare. |
 | 2026-12-29 | A big change is tried in a window before it is saved | The user sees new dates and what would be late, and cannot damage the plan while trying. |
 | 2026-12-29 | "Set aside" instead of deleting | Replacing one course with another is often not final. The steps and finished work stay. |
@@ -45,9 +49,9 @@ The date is the day a decision was first written down.
 | 2026-12-28 | Ramadan and the Eids come from a table | The Umm al-Qura calendar is published years ahead. The sighting of the moon can differ by a day, so the app says "expected" and takes a corrected first day. |
 | 2026-12-28 | Neutral surfaces; colour has a meaning | Colour is the subject, the sky, now or done. When buttons and boxes are coloured too, nothing stands out. |
 | 2026-12-28 | A colour per story, grey for events | In a full week, people look for a subject. One colour per category made a whole plan of courses look the same. |
-| 2026-12-28 | The sky strip on Today | The one bright element. It shows what a list cannot: how much daylight is left, where the prayers fall, and how full the day is. The list below says the same in words. |
+| 2026-12-28 | The sky strip on Today | It shows what a list cannot: how much daylight is left, where the prayers fall, and how full the day is. The list below says the same in words. |
 | 2026-12-28 | Who used the app before stays with dark | It was always dark. New visitors get what their device uses, and everyone can choose. |
-| 2026-12-28 | The font is a file in the repository | Figtree (Open Font License), 20 KB. The same look on every device, and no request to another site. |
+| 2026-12-28 | The font is a file in the repository | The same look on every device, and no request to another site. |
 | 2026-12-28 | The strip behind the iPhone's clock stays dark in the light theme | On the Home Screen, iOS writes the clock in white and keeps that until the app is added again. A light strip would hide it. |
 | 2026-12-28 | Printing uses the light colours | Paper is white, and browsers leave out dark backgrounds. |
 | 2026-12-28 | Draw only what is visible | With 600 sessions, a tick took 460 ms, because hidden forms for every task were rebuilt. It now takes 30 ms. |
@@ -70,7 +74,7 @@ The date is the day a decision was first written down.
 
 ## How the colours were made
 
-The surfaces are greys with a trace of blue (`--bg`, `--surface`, `--raised`), dark grey rather than black. On them stand two signal colours, amber for now and green for done, and seven colours for subjects.
+The dark surfaces are three steps of a neutral black (`--bg`, `--surface`, `--raised`), the light ones greys with a trace of blue. On them stand two signal colours, amber for now and green for done, and seven colours for subjects.
 
 The subject colours were chosen in OKLCH, a colour space in which equal numbers look equally bright. Within a theme, all seven have the same lightness and nearly the same strength, and differ only in hue: 250 blue, 300 violet, 150 green, 28 red, 82 ochre, 195 teal, 350 pink. The order puts very different hues next to each other, because the first stories get the first colours. So no subject looks more important than another.
 

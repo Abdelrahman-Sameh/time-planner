@@ -833,9 +833,9 @@
     fill("todayTop", [
       el("div", { class: "day-title" }, el("h2", {}, (name && name + ", ") + E.isoToDate(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })), label && el("span", { class: "chip" }, label),
         work.length > 0 && el("span", { class: "muted" }, live || done ? E.fmtDuration(done) + " of " + E.fmtDuration(sum(work)) + " done" : E.fmtDuration(sum(work)) + " planned")),
-      live && nowLine(date, now, slots, timed),
-      skyStrip(date, now, slots, timed, names)
+      dayCard([live && nowLine(date, now, slots, timed), skyStrip(date, now, slots, timed, names)].filter(Boolean))
     ].filter(Boolean));
+    fitNames();
 
     var rows = slots.map(function (s) { return { at: s.at, node: slotRow(day, s, names) }; })
       .concat(timed.map(function (x) { return { at: x.start, node: routineRow(x, names) }; }))
@@ -878,11 +878,28 @@
   }
 
   /** The day at a glance: the real sky of that date, with the sessions on the ground below it. The list says the same in words. */
+  function dayCard(parts) { return parts.length ? el("div", { class: "day-now" }, parts) : null; }
+  /** Names and times over and under the sky: moved in from the edges, and left out where two would touch. The time now goes first. */
+  function fitNames() {
+    document.querySelectorAll("#todayTop .sky-names, #todayTop .sky-ticks").forEach(function (box) {
+      var edge = box.getBoundingClientRect(), taken = [];
+      Array.from(box.children).sort(function (a, b) { return b.classList.contains("is-now") - a.classList.contains("is-now"); }).forEach(function (n) {
+        n.style.setProperty("--nudge", "0px");
+        var r = n.getBoundingClientRect(), by = Math.max(0, edge.left - r.left) - Math.max(0, r.right - edge.right), lo = r.left + by, hi = r.right + by;
+        var push = Math.max.apply(null, [0].concat(taken.filter(function (t) { return lo < t[1] + 5 && lo > t[0]; }).map(function (t) { return t[1] + 5 - lo; })));
+        if (push && push < 16 && hi + push <= edge.right) { by += push; lo += push; hi += push; } // a little aside is still the right place
+        n.style.setProperty("--nudge", by + "px");
+        n.style.visibility = taken.some(function (t) { return lo < t[1] + 5 && hi > t[0] - 5; }) ? "hidden" : "";
+        if (!n.style.visibility) taken.push([lo, hi]);
+      });
+    });
+  }
+  window.addEventListener("resize", fitNames);
   function skyStrip(date, now, slots, timed, names) {
     var set = state.rules.prayer;
-    var items = E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, end: b.end, title: b.name, cls: b.prayer ? "sky-prayer" : "sky-busy" }; })
+    var items = E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, end: b.end, title: b.name, cls: b.prayer ? "sky-prayer" : "sky-busy", prayer: b.prayer }; })
       .concat(timed.map(function (x) { return { at: x.start, end: x.end, title: x.routine.title, cls: "sky-routine " + color(x.routine.track, names) + (x.done ? " done" : "") }; }))
-      .concat(slots.map(function (s) { return { at: s.at, end: s.at + s.dur, title: s.title, cls: "sky-slot " + colorOf(s, names) + (s.done ? " done" : "") }; }));
+      .concat(slots.map(function (s) { return { at: s.at, end: s.at + s.dur, title: s.title, cls: "sky-slot " + colorOf(s, names) + (s.done ? " done" : ""), id: s.id }; }));
     if (!items.length) return null;
     var lo = Math.floor(Math.min.apply(null, items.map(function (x) { return x.at; })) / 60) * 60, hi = Math.ceil(Math.max.apply(null, items.map(function (x) { return x.end; })) / 60) * 60;
     function put(node, at) { node.style.left = (at - lo) / (hi - lo) * 100 + "%"; return node; }
@@ -892,8 +909,10 @@
     for (var m = sun.rise; m <= sun.maghrib; m += 15) path.push(((m - lo) / (hi - lo) * 100).toFixed(2) + " " + (100 - Y.light(date, set, m).height * 100).toFixed(1));
     air.append(svg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, svg("path", { d: "M" + path.join("L"), "vector-effect": "non-scaling-stroke" })));
     var box = el("div", { class: "sky" }, air, items.map(function (x) {
-      var n = put(el("i", { class: x.cls, title: x.title + ", " + E.fmtTime(x.at) + "–" + E.fmtTime(x.end) }), x.at);
-      n.style.width = (x.end - x.at) / (hi - lo) * 100 + "%";
+      var tip = x.title + ", " + E.fmtTime(x.at) + "–" + E.fmtTime(x.end);
+      // Only a shortcut for mouse and finger: the list below has the same sessions, also for the keyboard and screen readers
+      var n = put(x.id ? el("div", { class: x.cls, title: tip, onclick: function () { openSlot(x.id); } }, el("span", {}, x.title)) : el("i", { class: x.cls, title: tip }), x.at);
+      n.style.width = "calc(" + (x.end - x.at) / (hi - lo) * 100 + "% - 2px)";
       return n;
     }));
     if (now >= lo && now <= hi) {
@@ -903,7 +922,9 @@
     }
     var ticks = [], step = hi - lo > 720 ? 180 : 60 * Math.max(1, Math.ceil((hi - lo) / 480));
     for (var t = Math.ceil(lo / step) * step; t <= hi - step / 3; t += step) if (t >= lo + step / 6) ticks.push(put(el("span", {}, E.fmtTime(t)), t));
-    return el("div", { class: "sky-box", "aria-hidden": "true" }, box, el("div", { class: "sky-ticks" }, ticks));
+    if (now >= lo && now <= hi) ticks.push(put(el("span", { class: "is-now" }, E.fmtTime(now)), now));
+    var over = items.filter(function (x) { return x.prayer; }).map(function (x) { return put(el("span", { class: x.at <= now && now < x.end ? "is-now" : "" }, x.title), (x.at + x.end) / 2); });
+    return el("div", { class: "sky-box", "aria-hidden": "true" }, over.length > 0 && el("div", { class: "sky-names" }, over), box, el("div", { class: "sky-ticks" }, ticks));
   }
 
   /** What to do right now, with the buttons that keep the day moving. */

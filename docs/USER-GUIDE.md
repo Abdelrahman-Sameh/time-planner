@@ -65,11 +65,11 @@ To see a full example first, load [`examples/study-plan.json`](../examples/study
 
 ### Today
 
-![Today: the next session, the sky strip, the list of the day and the box for adding tasks](images/today.png)
+![Today: a card with the next session and the day under the sky, the list of the day and the box for adding tasks](images/today.png)
 
 - **The week on top:** the bars show how full each day is. Tap a day to see it.
 - **The large line:** what is on now or next, with the buttons for that moment.
-- **The strip:** the real sky of that date in your city, with your sessions on the ground below it.
+- **The day card:** what to do now or next. Below it is the whole day: the real sky of that date in your city with the prayers over it, and your sessions by name under it. Tap one to open it. Narrow ones show only their colour.
 - **The list:** sessions, routines, prayers and busy times in order. Tick on the right, tap a title to change it. Below are the routines without a time and your habits to stop.
 - **On the right, on a phone below:** the box for adding tasks, late changes, suggestions, the goal you are working on, the whole plan in numbers, and notes.
 

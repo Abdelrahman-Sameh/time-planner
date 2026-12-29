@@ -156,4 +156,12 @@ The user wanted to replace one subject with another by dragging, better handling
 - **Replanning by itself:** due dates can follow the work each morning, if the user switches that on.
 - The format became version 10, checked with the published version side by side.
 
+## 21. A better black, and a day card (29 December)
+
+The user wanted friendlier dark colours, a better black, more modern labels and fonts, and something better than "the huge blue box" on Today.
+
+- The dark theme lost its blue-green tint and is now a neutral black in three steps. Notices and leave days no longer look brown.
+- The large sky picture became a slim line inside one card: the task of the moment with its buttons, the prayers by name, the sessions by name, and the time now.
+- Geist replaced Figtree, with lighter weights and slightly larger small labels.
+
 What is going on now is in [STATUS](STATUS.md).
