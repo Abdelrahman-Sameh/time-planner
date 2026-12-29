@@ -41,7 +41,7 @@ window.PlannerReview = (function () {
    * The week that begins on `first`. While it is still running, it is compared with the same days of the week before.
    * Returns { from, to, running, days: [{ date, done, planned }], done, before: minutes or -1 if nothing is known,
    * subjects: [{ slot: one of its sessions, mins }], finished, routines: [{ title, done, total }],
-   * habits: [{ title, n, before: or -1 }], empty }.
+   * habits: [{ title, n, before: or -1, won: times resisted }], empty }.
    */
   function week(state, first, today) {
     var all = dates(first), past = all.filter(function (d) { return d <= today; }), old = past.map(function (d) { return E.addDays(d, -7); }), byId = {}, subjects = {};
@@ -73,7 +73,7 @@ window.PlannerReview = (function () {
 
     function often(h, list) { return sum(list.map(function (d) { return H.on(h, d); })); }
     out.habits = state.rules.habits.filter(function (h) { return h.show && past.length && (h.from <= all[6] || often(h, past)); })
-      .map(function (h) { return { title: h.title, n: often(h, past), before: h.from < first ? often(h, old) : -1 }; });
+      .map(function (h) { return { title: h.title, n: often(h, past), before: h.from < first ? often(h, old) : -1, won: H.wins(h).filter(function (e) { return past.indexOf(e.date) !== -1; }).length }; });
     out.empty = !out.done && !out.routines.some(function (r) { return r.done; }) && !out.habits.length;
     return out;
   }

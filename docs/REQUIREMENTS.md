@@ -39,6 +39,9 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Big goals split into steps | Stories | `stories: steps inherit dates and priority` |
 | Changing hours or tasks rearranges everything | `inputsChanged()` | `changing a prayer time or its length moves the plan` |
 | After a change of settings, replan on request, with the result of each way shown first | `openReplan`, `newDates`, `moreTime` | `replan: due dates move only as far as needed`, `replan: finds the least extra time`; browser |
+| Make a huge change easily: one subject before another, or in its place | `openOrder`, `order.js` | `order: two subjects change places`, `order: one subject can take the place of another`, `order: with random plans`; browser, mouse and finger |
+| Replanning can happen by itself, if the user wants that | `followDates` | `replan: what is unticked as a real deadline is remembered`; browser |
+| Protection from wrong decisions: go back to a good version | `versions.js`, `goBack` | `versions: one a day`, `versions: going back says what returns`; browser, with a reload |
 | One notice for one cause, not one per due date | `lateBanner` | Browser |
 | Moving a session moves what comes after it that day | `wish`, `waitFor` | `moving the first session later moves the work after it too` |
 | A change that is taken back leaves no trace | [CLAUDE.md](../CLAUDE.md), "Scheduling" | `moving a session and putting it back gives exactly`, `random changes taken back step by step` |
@@ -53,6 +56,7 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 |---|---|---|
 | Daily, weekly, monthly and yearly routines | `routines.js` | `routines fall on the right days` |
 | Count a bad habit: how often, and the days since the last time | `habits.js`, `habitCard` | `habits: counts the time since the last one`; browser |
+| Count resisted urges, and allow a limit instead of zero | `wins`, `budget` in `habits.js` | `habits: a resisted urge is counted apart`, `habits: a limit counts today or this week`; browser |
 | See it in the calendar and on Today | `dayInfo`, `habitRow` | Browser |
 | Look back on a week without having to remember it | `review.js`, `lastWeekBanner` | `review: a running week is compared with the same days`; browser |
 | Its history is never lost, on any device | `shared.js` | `habits: entries made on two devices while apart are all kept`, `shared: two devices with several plans`; two versions in a browser |

@@ -43,13 +43,15 @@ Sessions the user moved                                         └─►  work 
 7. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and migrations), sync `merge`, quick-add parsing, `.ics`. Pure.
 8. `frontend/shared.js` → `window.PlannerShared`: what all plans have in common, when each of these facts was last changed, and passing the newest on. Pure. `store.js` needs it for `normalize` and `merge`, so load both.
 9. `frontend/adapt.js` → `window.PlannerAdapt`: what the plan learns, day rollover, suggestions, rescuing late work. Pure.
-10. `frontend/review.js` → `window.PlannerReview`: a week in numbers, for the Review view. Pure. Stores nothing: everything is counted from sessions, `history`, routines and habits.
-11. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
-12. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
-13. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
-14. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`, with a symbol `k-NAME` in `index.html`. Only file measuring touches the browser.
-15. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, the month grid, and the bars that show how full a day is. Reports through callbacks and never changes state.
-16. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
+10. `frontend/order.js` → `window.PlannerOrder`: another order of the stories and setting one aside, tried on a copy first. Pure.
+11. `frontend/versions.js` → `window.PlannerVersions`: complete copies of a plan to go back to, in a browser database on this device. Never synced.
+12. `frontend/review.js` → `window.PlannerReview`: a week in numbers, for the Review view. Pure. Stores nothing: everything is counted from sessions, `history`, routines and habits.
+13. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, `diff` for syncing that set, and `copies` for finding older copies of a plan. Takes the storage as an argument, so it is testable.
+14. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed. `trash` moves a deleted plan's file to the subfolder "Deleted plans".
+15. `frontend/vault.js` → `window.PlannerVault`: encrypted named values in a private GitHub repository. Knows nothing about plans; reports conflicts instead of merging. Tested in `tests/vault.test.js` with a pretend GitHub.
+16. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`, with a symbol `k-NAME` in `index.html`. Only file measuring touches the browser.
+17. `frontend/calendar.js` → `window.PlannerCalendar`: day and week view with drag and resize, the month grid, and the bars that show how full a day is. Reports through callbacks and never changes state.
+18. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, sync. Exposes nothing.
 
 ## Path of a change
 

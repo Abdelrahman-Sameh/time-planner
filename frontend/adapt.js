@@ -179,11 +179,18 @@ window.PlannerAdapt = (function () {
     });
     function pick(list, story) {
       return list.filter(function (x) { return x.due && end[(story ? "story$" : "task$") + x.id]; })
-        .map(function (x) { return { id: x.id, story: story, title: x.title, due: x.due, finish: end[(story ? "story$" : "task$") + x.id] }; });
+        .map(function (x) { return { id: x.id, story: story, title: x.title, due: x.due, firm: x.firm, finish: end[(story ? "story$" : "task$") + x.id] }; });
     }
     return pick(state.stories, true).concat(pick(state.queue, false)).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
   }
+  /** The due dates that never move: { id: true }. */
+  function firm(state) {
+    var out = {};
+    state.stories.concat(state.queue).forEach(function (x) { if (x.firm && x.due) out[x.id] = true; });
+    return out;
+  }
   function late(state) { return dated(state).filter(function (x) { return x.finish > x.due; }); }
+  /** A copy of the plan, laid out: to see what a change leads to. */
   function laid(state, opts) {
     var S = window.PlannerStore, copy = S.clone(state);
     copy.schedule = E.generateSchedule(rules(copy), S.planQueue(copy), copy.schedule, opts).days;
@@ -256,7 +263,10 @@ window.PlannerAdapt = (function () {
   /** Writes a way out into a plan. It has to be laid out again afterwards. */
   function applyWay(state, way) {
     function entry(x) { return (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }); }
-    if (way.kind === "dates") way.list.forEach(function (x) { entry(x).due = x.to; });
+    if (way.kind === "dates") {
+      way.list.forEach(function (x) { entry(x).due = x.to; });
+      state.stories.concat(state.queue).forEach(function (x) { if (way.firm && x.id in way.firm) x.firm = !!way.firm[x.id]; }); // what was unticked stays put the next time too
+    }
     if (way.kind === "first") entry(way).priority = "high";
     if (way.kind === "long") way.days.forEach(function (i) { state.rules.week[i].budget = Math.min(1440, state.rules.week[i].budget + way.mins); });
     if (way.kind === "each") {
@@ -265,5 +275,5 @@ window.PlannerAdapt = (function () {
     }
   }
 
-  return { pace: pace, load: load, rules: rules, openDay: openDay, closeDays: closeDays, suggest: suggest, late: late, newDates: newDates, moreTime: moreTime, goFirst: goFirst, applyWay: applyWay };
+  return { pace: pace, load: load, rules: rules, openDay: openDay, closeDays: closeDays, suggest: suggest, late: late, firm: firm, laid: laid, newDates: newDates, moreTime: moreTime, goFirst: goFirst, applyWay: applyWay };
 })();

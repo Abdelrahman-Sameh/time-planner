@@ -194,7 +194,7 @@ test("shared: marks survive saving, are cleaned up, and version 7 ticks keep the
   assert.deepEqual(again.marks, a.marks);
   assert.deepEqual(S.normalize({ ...S.clone(a), marks: { "event:old": 5, "junk": 7, "rule:speed": 8, "__proto__": 3 } }, MON).marks, { "rule:speed": 8 });
   const old = S.normalize({ ...S.clone(a), version: 7, marks: undefined }, MON);
-  assert.deepEqual([old.version, old.marks, old.apart], [9, { ["done:" + id]: 9 }, false]);
+  assert.deepEqual([old.version, old.marks, old.apart], [10, { ["done:" + id]: 9 }, false]);
 });
 
 test("shared: a removal is remembered for 400 days, and forgetting it does not make devices send plans back and forth", () => {

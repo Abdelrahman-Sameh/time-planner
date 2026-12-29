@@ -1,7 +1,7 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, H = window.PlannerHabits, V = window.PlannerReview;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, O = window.PlannerOrder, X = window.PlannerVersions, H = window.PlannerHabits, V = window.PlannerReview;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
@@ -181,6 +181,7 @@
   function chooseSettings(id) {
     var plan = allPlans().find(function (p) { return p.planId === id; });
     if (!confirm("Use the settings of “" + plan.rules.name + "” in all plans? That covers " + unsettled.join(", ") + ". What the other plans have there now is replaced.")) return;
+    allPlans().forEach(function (p) { keepVersion(p, "change", "using the same settings in all plans"); });
     spread(plan);
     if (plan !== state) { lib.write(plan); files.save(plan); send(plan); }
     seen = F.look(state);
@@ -231,9 +232,24 @@
   /** The time for a change of a tick or entry: newer than what it changes, also when this device's clock runs behind. */
   function later(entry) { return Math.max(Date.now(), entry ? entry.mt + 1 : 0); }
 
-  /** Runs `fn`, then offers to put back the plan as it was before. `fn` may return a better message. */
-  function undoable(message, fn) {
+  // --- Safe versions (versions.js): copies on this device, for when Undo is no longer on offer ---
+  var kept = X.create(), dayKept = "";
+  /** kind "change": title says what is about to happen. Never in the way of the change itself: a full or blocked storage is only logged. */
+  function keepVersion(plan, kind, title) {
+    if (S.isBlank(plan)) return;
+    kept.keep(plan, kind, title, todayISO(), Date.now()).catch(function (e) { console.warn("Could not keep a version", e); });
+  }
+  /** The plan as it is when a day begins, or when it is first opened on that day. */
+  function keepDay() {
+    var key = state.planId + todayISO();
+    if (dayKept !== key) keepVersion(state, "day", "");
+    dayKept = key;
+  }
+
+  /** Runs `fn`, then offers to put back the plan as it was before. `fn` may return a better message. big: what this is about to do, if it deserves a safe version. */
+  function undoable(message, fn, big) {
     var before = S.clone(state);
+    if (big) keepVersion(before, "change", big);
     message = fn() || message;
     changed();
     if (typing()) renderPlanner(); // its fields may belong to something that was just removed
@@ -638,10 +654,37 @@
     if (!state.rules.learn || !state.rules.auto || syncBehind() || typing() || document.querySelector("dialog[open]")) return;
     var today = todayISO(), closed = A.closeDays(state, today, nowMin());
     if (closed.changed) replan();
-    if (A.openDay(state, today) || closed.changed) {
+    keepDay();
+    var opened = A.openDay(state, today);
+    if (opened || closed.changed) {
+      followDates();
       carried = carried.filter(function (c) { return !closed.missed.some(function (m) { return m.id === c.id; }); }).concat(closed.missed);
       changed();
     }
+  }
+  var followed = []; // due dates that moved by themselves this morning, until the user has seen it
+  /** Only if the user switched it on (rules.autoDates), once a day, and never a real deadline. */
+  function followDates() {
+    if (!state.rules.autoDates || state.dirty || !A.late(state).length) return;
+    var way = A.newDates(state, clock(), { keep: A.firm(state) });
+    if (!way.list.length) return;
+    keepVersion(state, "change", "moving due dates by itself");
+    A.applyWay(state, way);
+    replan();
+    followed = way.list;
+  }
+  function followedBanner() {
+    var n = followed.length, most = Math.max.apply(null, followed.map(function (x) { return dayDiff(x.due, x.to); })), x = followed[0];
+    function gone() { followed = []; renderBanners(); }
+    return banner("", (n === 1 ? "1 due date no longer fitted, so it moved by " : n + " due dates no longer fitted, so they moved by up to ") + most + (most === 1 ? " day. " : " days. ") + (n === 1 ? "" : "The first: ") + "“" + x.title + "” is now due " + prettyDate(x.to) + ".",
+      "OK", gone, n === 1 ? "Put it back" : "Put them back", function () {
+        var list = followed;
+        followed = [];
+        undoable("The due dates are back where they were", function () {
+          list.forEach(function (y) { var e = (y.story ? state.stories : state.queue).find(function (z) { return z.id === y.id; }); if (e && e.due === y.to) e.due = y.due; });
+          inputsEdited();
+        });
+      });
   }
   function didCarried() {
     var list = carried;
@@ -662,7 +705,7 @@
     undoable(message, function () {
       A.applyWay(state, way);
       inputsEdited();
-    });
+    }, way.kind === "dates" ? "moving due dates" : way.kind === "first" ? "putting one goal first" : "adding time");
     renderPlanner();
   }
   function doFirst(item) {
@@ -680,7 +723,7 @@
 
   var fixedDates = {}, closerDates = false, replanRun = 0;
   function openReplan() {
-    fixedDates = {};
+    fixedDates = A.firm(state); // id: true for real deadlines, false for one that was ticked again
     closerDates = false;
     $("replanDialog").showModal();
     renderReplan();
@@ -690,22 +733,23 @@
     var run = ++replanRun, late = A.late(state), ways = [], open = !!document.querySelector("#replanWays details[open]"), how = { keep: Object.assign({}, fixedDates), closer: closerDates };
     $("replanNote").textContent = state.dirty ? "Your schedule is out of date. Press Update schedule first." :
       late.length ? late.length + (late.length === 1 ? " due date does" : " due dates do") + " not fit your hours. Pick a way out. You can undo it." : "Every due date fits your hours. You can still set them again, for example after a change of hours.";
-    function row(title, text, label, act, more, last) {
-      return el("div", { class: "way" }, el("div", {}, el("strong", {}, title), el("div", { class: "muted" }, text), more, last), label && el("button", { type: "button", class: "btn btn-sm btn-primary", onclick: function () { $("replanDialog").close(); act(); } }, label));
+    function row(title, text, label, act, more, last, end) {
+      return el("div", { class: "way" }, el("div", {}, el("strong", {}, title), el("div", { class: "muted" }, text), more, last, end), label && el("button", { type: "button", class: "btn btn-sm btn-primary", onclick: function () { $("replanDialog").close(); act(); } }, label));
     }
     function ends(way) { return way.finish ? " The last session is on " + prettyDate(way.finish) + "." : ""; }
     function dates() {
       var way = A.newDates(state, clock(), how), n = way.list.length, kept = A.late(state).filter(function (x) { return how.keep[x.id]; });
       var most = way.list.reduce(function (a, x) { return Math.max(a, Math.abs(dayDiff(x.due, x.to))); }, 0);
       function line(x, moves) {
-        return el("label", { class: "check way-date" }, el("input", { type: "checkbox", checked: moves, onchange: function () { if (moves) fixedDates[x.id] = true; else delete fixedDates[x.id]; renderReplan(); } }),
+        return el("label", { class: "check way-date" }, el("input", { type: "checkbox", checked: moves, onchange: function () { fixedDates[x.id] = moves; renderReplan(); } }),
           el("span", {}, x.title + " ", el("span", { class: "muted" }, moves ? prettyDate(x.due) + " → " + prettyDate(x.to) : "stays " + prettyDate(x.due))));
       }
       return row("Keep my hours, move the due dates", !n ? "No date has to move." : (n === 1 ? "1 date moves, by " : n + " dates move, by up to ") + most + (most === 1 ? " day" : " days") + ". That leaves about a week to spare." + ends(way) +
         (way.late ? " " + way.late + (way.late === 1 ? " date you keep is" : " dates you keep are") + " still missed." : ""),
-        n > 0 && (n === 1 ? "Move the date" : "Move the dates"), function () { takeWay(way, (n === 1 ? "1 due date" : n + " due dates") + " moved"); },
-        n + kept.length > 0 && el("details", { open: open }, el("summary", {}, "Show the dates"), el("p", { class: "muted" }, "Untick a real deadline, such as a booked exam. It stays."), way.list.map(function (x) { return line(x, true); }), kept.map(function (x) { return line(x, false); })),
-        el("label", { class: "check way-date" }, el("input", { type: "checkbox", id: "replanCloser", checked: closerDates, onchange: function () { closerDates = !closerDates; renderReplan(); } }), "Also bring dates closer that have more than a week to spare"));
+        n > 0 && (n === 1 ? "Move the date" : "Move the dates"), function () { takeWay(Object.assign(way, { firm: Object.assign({}, fixedDates) }), (n === 1 ? "1 due date" : n + " due dates") + " moved"); },
+        n + kept.length > 0 && el("details", { open: open }, el("summary", {}, "Show the dates"), el("p", { class: "muted" }, "Untick a real deadline, such as a booked exam. It stays, also the next time."), way.list.map(function (x) { return line(x, true); }), kept.map(function (x) { return line(x, false); })),
+        el("label", { class: "check way-date" }, el("input", { type: "checkbox", id: "replanCloser", checked: closerDates, onchange: function () { closerDates = !closerDates; renderReplan(); } }), "Also bring dates closer that have more than a week to spare"),
+        state.rules.learn && el("label", { class: "check way-date" }, el("input", { type: "checkbox", checked: state.rules.autoDates, onchange: function () { state.rules.autoDates = !state.rules.autoDates; changed(); renderPlanner(); } }), "From now on, move them by itself each morning when needed"));
     }
     function longer() {
       var way = A.moreTime(state, clock(), "long"); if (!way) return null;
@@ -745,6 +789,7 @@
     else if (missed) out.push(banner("warn", missed + (missed === 1 ? " session was" : " sessions were") + " missed. Move the work to your next free time?", "Reschedule", doReplan, missed === 1 ? "I did it" : "I did them", didMissed));
     if (carried.length) out.push(banner("", carried.length + (carried.length === 1 ? " session was" : " sessions were") + " not ticked off on " + prettyDate(carried[carried.length - 1].date) + (carried[0].date === carried[carried.length - 1].date ? "" : " and before") + ", so the work moved ahead.",
       "OK", function () { carried = []; renderBanners(); }, carried.length === 1 ? "I did it" : "I did them", didCarried));
+    if (followed.length) out.push(followedBanner());
     var late = A.late(state);
     if (late.length) out.push(lateBanner(late));
     if (unscheduled.length) {
@@ -954,10 +999,26 @@
   }
   function record(s) { return s.best && (s.mins > s.best ? "Your longest time so far" : "Best: " + H.span(s.best)); }
   function happened(h, date) { return el("button", { class: "btn btn-sm no-print", "aria-label": "It happened: " + h.title, onclick: function () { openSlip(h.id, "", date); } }, "It happened"); }
+  /** One tap is enough here: the urge is over, and there is nothing to look into. */
+  function resisted(h) {
+    return el("button", { class: "btn btn-sm no-print", "aria-label": "I resisted: " + h.title, onclick: function () {
+      undoable("Noted", function () {
+        var today = todayISO(), first = R.weekOf(today, state.rules.weekStart), mine = habitOf(h.id);
+        mine.log[S.uid("e")] = { date: today, t: nowMin(), why: "", mt: Date.now(), off: false, won: true };
+        var n = H.wins(mine).filter(function (e) { return e.date >= first; }).length;
+        return "Noted. You resisted " + times(n) + " this week";
+      });
+    } }, "I resisted");
+  }
+  /** The big number: what is used of the limit, or the time since the last one. */
+  function habitCount(h, s) {
+    var b = H.budget(h, todayISO(), state.rules.weekStart);
+    return b ? el("div", { class: "count" + (b.over ? " is-over" : "") }, el("strong", {}, String(b.used)), " ", el("span", {}, "of " + b.limit + (b.per === "day" ? " today" : " this week"))) : counter(s.mins);
+  }
   /** date: a past day that is shown, or "" for now. */
   function habitRow(h, date) {
     var today = todayISO(), s = H.stats(h, today, nowMin()), day = date || today, then = H.times(h).filter(function (e) { return e.date === day; });
-    return el("div", { class: "habit" }, date ? el("div", { class: "count" }, el("strong", {}, String(then.length)), " ", el("span", {}, then.length === 1 ? "time" : "times")) : counter(s.mins),
+    return el("div", { class: "habit" }, date ? el("div", { class: "count" }, el("strong", {}, String(then.length)), " ", el("span", {}, then.length === 1 ? "time" : "times")) : habitCount(h, s),
       el("div", { class: "slot-main" },
         el("button", { class: "slot-open", title: "See more", onclick: function () { showHabit(h.id); } }, h.title),
         el("div", { class: "slot-meta" },
@@ -965,7 +1026,7 @@
           el("span", {}, then.length ? (date ? "At " : times(then.length) + " today, at ") + then.map(function (e) { return E.fmtTime(e.t); }).join(", ") : "Since " + prettyDate(s.since.date)),
           !date && s.best > 0 && el("span", {}, record(s)),
           !date && h.instead && el("span", {}, "Instead: " + h.instead))),
-      happened(h, date));
+      el("div", { class: "row" }, happened(h, date), !date && resisted(h)));
   }
   function showHabit(id) {
     switchTab("routines");
@@ -975,34 +1036,39 @@
 
   var openLists = {}; // habits whose list of times is open
   function habitCard(h) {
-    var today = todayISO(), s = H.stats(h, today, nowMin()), p = H.pattern(h, today), list = H.times(h).reverse(), weeks = H.weeks(h, today, 12, state.rules.weekStart);
+    var today = todayISO(), s = H.stats(h, today, nowMin()), p = H.pattern(h, today), wins = H.wins(h), ok = H.kept(h, today, state.rules.weekStart), next = H.goal(s.mins), weeks = H.weeks(h, today, 12, state.rules.weekStart);
+    var list = H.times(h).concat(wins.map(function (e) { return Object.assign({ won: true }, e); })).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.t - a.t; });
+    var lately = wins.filter(function (e) { return e.date > E.addDays(today, -30); }).length;
     var hit = weeks.filter(function (w) { return w.n > 0; }).length, free = weeks.filter(function (w) { return w.n === 0; }).length;
     function fact(name, value) { return value && el("div", {}, el("dt", {}, name), el("dd", {}, value)); }
     return el("div", { class: "habit-card", "data-habit": h.id },
-      el("div", { class: "habit" }, counter(s.mins),
+      el("div", { class: "habit" }, habitCount(h, s),
         el("div", {}, el("strong", {}, h.title), el("div", { class: "muted" }, "Since " + clockTime(s.since) + (h.instead ? ". Instead: " + h.instead : ""))),
-        el("div", { class: "row" }, happened(h, ""), el("button", { class: "btn btn-sm", "aria-label": "Edit " + h.title, onclick: function () { openHabit(h.id); } }, "Edit"))),
+        el("div", { class: "row" }, happened(h, ""), resisted(h), el("button", { class: "btn btn-sm", "aria-label": "Edit " + h.title, onclick: function () { openHabit(h.id); } }, "Edit"))),
       el("div", { class: "habit-more" },
         el("div", {}, el("div", { class: "weeks", role: "img", "aria-label": "Last 12 weeks: it happened on " + hit + (hit === 1 ? " day" : " days") + ", not on " + free }, weeks.map(function (w) {
           return el("i", { class: w.n > 0 ? "hit" : w.n === 0 ? "free" : "", title: w.n < 0 ? "" : prettyDate(w.date) + (w.n ? ": " + times(w.n) : ": not once") });
         })), el("div", { class: "weeks-key muted", "aria-hidden": "true" }, el("i", { class: "free" }), "Not once", el("i", { class: "hit" }), "It happened")),
         el("dl", { class: "facts" },
           fact("Best", s.best > 0 && (s.mins > s.best ? "Now, your longest so far" : H.span(s.best))),
+          !h.limit && fact("Next goal", next.days + (next.days === 1 ? " day" : " days") + ", in " + H.span(next.left)),
+          ok.of > 0 && fact("Within the limit", ok.good + " of " + ok.of + (h.per === "week" ? (ok.of === 1 ? " week" : " weeks") : ok.of === 1 ? " day" : " days")),
           fact("Last 30 days", times(s.month)),
+          lately > 0 && fact("Resisted, 30 days", times(lately)),
           s.before >= 0 && fact("30 days before", times(s.before)),
           fact("In total", times(s.count)),
           p.time && fact("Usual time", E.fmtTime(p.time.from) + " to " + E.fmtTime(p.time.to) + " (" + p.time.n + " of " + p.of + ")"),
           p.why && fact("Usual reason", p.why.text + " (" + times(p.why.n) + ")"))),
       list.length > 0 && lazy(el("details", { open: !!openLists[h.id], ontoggle: function () { openLists[h.id] = this.open; } }, el("summary", {}, "Every time (" + list.length + ")")), function () {
         return el("div", {}, list.map(function (e) {
-          return el("div", { class: "edit-row" }, el("div", { class: "grow" }, clockTime(e) + (e.why ? ", " + e.why : "")), el("button", { class: "btn btn-sm", "aria-label": "Change " + clockTime(e), onclick: function () { openSlip(h.id, e.id, ""); } }, "Change"));
+          return el("div", { class: "edit-row" }, el("div", { class: "grow" }, clockTime(e) + (e.won ? ", resisted" : "") + (e.why ? ", " + e.why : "")), el("button", { class: "btn btn-sm", "aria-label": "Change " + clockTime(e), onclick: function () { openSlip(h.id, e.id, ""); } }, "Change"));
         }));
       }));
   }
 
   var habitEdit = ""; // the habit in the dialog, "" for a new one
   function openHabit(id) {
-    var h = habitOf(id) || { title: "", instead: "", from: todayISO(), t: nowMin(), show: true };
+    var h = habitOf(id) || { title: "", instead: "", from: todayISO(), t: nowMin(), show: true, limit: 0, per: "day" };
     habitEdit = id;
     $("habitHeading").textContent = id ? "Edit habit" : "New habit to stop";
     $("habitTitle").value = h.title;
@@ -1012,6 +1078,8 @@
     $("habitFrom").max = todayISO();
     $("habitTime").value = E.fmtTime(h.t);
     $("habitShow").checked = h.show;
+    $("habitLimit").value = h.limit;
+    $("habitPer").value = h.per;
     $("habitDelete").hidden = !id;
     $("habitDialog").showModal();
   }
@@ -1024,7 +1092,7 @@
     var how = e.submitter ? e.submitter.value : "save", since = pastTime("habitFrom", "habitTime"), old = habitOf(habitEdit);
     if (how === "cancel" || (habitEdit && !old)) return;
     if (how === "delete") return undoable("Habit deleted", function () { state.rules.habits.splice(state.rules.habits.indexOf(old), 1); });
-    var next = S.newHabit(Object.assign({}, old || {}, { title: $("habitTitle").value, instead: $("habitInstead").value, from: since.date, t: since.t, show: $("habitShow").checked }));
+    var next = S.newHabit(Object.assign({}, old || {}, { title: $("habitTitle").value, instead: $("habitInstead").value, from: since.date, t: since.t, show: $("habitShow").checked, limit: $("habitLimit").value, per: $("habitPer").value }));
     undoable("Habit saved", function () { if (old) state.rules.habits[state.rules.habits.indexOf(old)] = next; else state.rules.habits.push(next); });
   });
 
@@ -1032,7 +1100,7 @@
   function openSlip(habit, id, date) {
     var h = habitOf(habit), e = h.log[id] || { date: date || todayISO(), t: nowMin(), why: "" };
     slipEdit = { habit: habit, id: id };
-    $("slipHeading").textContent = h.title + (id ? "" : ": it happened");
+    $("slipHeading").textContent = h.title + (id ? e.won ? ": you resisted" : "" : ": it happened");
     $("slipDate").value = e.date;
     $("slipDate").max = todayISO();
     $("slipTime").value = E.fmtTime(e.t);
@@ -1047,7 +1115,7 @@
     if (how === "delete") return undoable("Removed", function () { Object.assign(h.log[id], { off: true, mt: later(h.log[id]) }); });
     var s = H.stats(h, when.date, when.t), newest = !id && (s.since.date < when.date || (s.since.date === when.date && s.since.t <= when.t));
     var text = !newest || s.mins < 1440 ? "Noted" : "Noted. That was after " + H.span(s.mins) + (!s.best ? "" : s.mins > s.best ? ", your longest time so far" : ". Your best is " + H.span(s.best));
-    undoable(text, function () { h.log[id || S.uid("e")] = { date: when.date, t: when.t, why: why, mt: later(h.log[id]), off: false }; });
+    undoable(text, function () { h.log[id || S.uid("e")] = { date: when.date, t: when.t, why: why, mt: later(h.log[id]), off: false, won: !!(h.log[id] && h.log[id].won) }; });
   });
 
   var routineEdit = null; // { id, days } of the routine in the dialog; id "" for a new one
@@ -1150,7 +1218,8 @@
       out.push("“" + t + "” takes about " + Math.round(Math.abs(pace[t] - 1) * 100) + "% " + (pace[t] > 1 ? "longer than estimated, so its sessions get more time." : "less time than estimated, so its sessions are shorter."));
     });
     load.forEach(function (f, d) { if (f < 1) out.push(DAY_FULL[d] + "s are planned at " + Math.round(f * 100) + "%, because less got done than planned. They fill up again after two good ones."); });
-    fill("adaptInfo", [el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.learn, onchange: function () { r.learn = !r.learn; inputsChanged(true); renderSuggestions(); } }), "Adapt the plan to how my days really go")]
+    fill("adaptInfo", [el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.learn, onchange: function () { r.learn = !r.learn; inputsChanged(true); renderSuggestions(); } }), "Adapt the plan to how my days really go"),
+      r.learn && el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.autoDates, onchange: function () { r.autoDates = !r.autoDates; changed(); } }), "Move due dates by itself, once a morning, when the work no longer fits. Real deadlines stay")].filter(Boolean)
       .concat(r.learn ? (out.length ? out : ["Nothing to adjust yet. It learns from 5 finished sessions in a category, and from two weak days in a row on the same weekday."]).map(function (t) { return el("p", {}, t); }) : [],
         r.boost.mins > 0 && r.boost.until >= todayISO() ? [el("div", { class: "row" }, el("span", {}, E.fmtDuration(r.boost.mins) + " more each day until " + prettyDate(r.boost.until) + "."),
           el("button", { class: "btn btn-sm", onclick: function () { undoable("Extra time removed", function () { r.boost = { until: "", mins: 0 }; inputsEdited(); }); } }, "Stop"))] : []));
@@ -1223,7 +1292,7 @@
     }));
     var done = w.finished.length > 0 && el("ul", {}, w.finished.slice(0, 8).map(function (x) { return el("li", {}, x.story ? el("strong", {}, "All of " + x.title) : x.title); }), w.finished.length > 8 && el("li", {}, "and " + (w.finished.length - 8) + " more"));
     var routines = w.routines.length > 0 && el("dl", { class: "facts" }, w.routines.map(function (r) { return fact(r.title, r.done + " of " + r.total); }));
-    var habits = w.habits.length > 0 && el("dl", { class: "facts" }, w.habits.map(function (h) { return fact(h.title, (h.n ? times(h.n) : "Not once") + (h.before < 0 ? "" : ", " + (h.before ? h.before + "×" : "not once") + " the week before")); }));
+    var habits = w.habits.length > 0 && el("dl", { class: "facts" }, w.habits.map(function (h) { return fact(h.title, (h.n ? times(h.n) : "Not once") + (h.before < 0 ? "" : ", " + (h.before ? h.before + "×" : "not once") + " the week before") + (h.won ? ", resisted " + h.won + "×" : "")); }));
     $("calendar").replaceChildren(el("div", { class: "review" },
       el("p", { class: "review-sum" }, el("strong", {}, w.from > today ? E.fmtDuration(w.days.reduce(function (a, d) { return a + d.planned; }, 0)) + " planned" : E.fmtDuration(w.done) + " done"), text && el("span", { class: "muted" }, (w.running ? "So far, " : "") + text)),
       el("div", { class: "review-cards" }, card("Day by day", days), card("By subject", subjects), card("Finished", done), card("Routines", routines), card("Habits to stop", habits))));
@@ -1261,7 +1330,7 @@
       o.planned += s.dur;
       if (s.done) o.done += s.dur;
     });
-    state.queue.concat(state.stories).forEach(function (q) { if (q.due === date) o.due.push(q.title); });
+    state.queue.concat(state.stories).forEach(function (q) { if (q.due === date && !q.paused) o.due.push(q.title); });
     R.agenda(date, state.rules, "").forEach(function (x) { o.routines++; if (x.done) o.routinesDone++; });
     state.rules.habits.forEach(function (h) { var n = h.show && H.on(h, date); if (n) o.habits.push(h.title + (n > 1 ? " " + n + "×" : "")); });
     return o;
@@ -1652,7 +1721,8 @@
     lazy(more, function () {
       return el("div", {}, el("div", { class: "grid" },
         field("Priority", boundSelect(item, "priority", PRIORITIES, "Priority")),
-        field("Due", bound(item, "due", "date", "Due date", { optional: true })),
+        field("Due", bound(item, "due", "date", "Due date", { optional: true, after: renderPlanner })),
+        item.due && el("label", { class: "check" }, el("input", { type: "checkbox", checked: item.firm, onchange: function () { item.firm = !item.firm; changed(); } }), "Real deadline. Never move it"),
         field("Not before", bound(item, "from", "date", "Not before", { optional: true })),
         field("Type", boundSelect(item, "kind", Object.keys(I.KINDS).map(function (k) { return [k, I.KINDS[k].label]; }), "Type")),
         field("Link", bound(item, "link", "url", "Link", { placeholder: "https://", after: function () { if (item.link && !/^https?:\/\//i.test(item.link)) item.link = "https://" + item.link; } })),
@@ -1676,8 +1746,141 @@
       removeButton(state.queue, item, item.storyId ? "Step" : "Task"), more);
   }
 
+  /**
+   * Lets a row of a list be dragged by its handle, also with a finger. The others make room while it moves; the list itself changes
+   * only at the end, through done(from, to): on a phone, a row that is taken out of the page stops hearing the finger.
+   */
+  function sortable(row, handle, done) {
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      e.preventDefault();
+      var rows = Array.from(row.parentNode.children), from = rows.indexOf(row), to = from, box = row.closest("dialog"), y0 = e.clientY, y = y0, top0 = box.scrollTop, high = row.offsetHeight;
+      var mids = rows.map(function (r) { return r.offsetTop + r.offsetHeight / 2; });
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      row.classList.add("dragging");
+      function draw() {
+        var by = y - y0 + box.scrollTop - top0;
+        to = mids.filter(function (m, i) { return i !== from && m < mids[from] + by; }).length;
+        rows.forEach(function (r, i) {
+          r.style.transform = "translateY(" + (i === from ? by : i > from && i <= to ? -high : i < from && i >= to ? high : 0) + "px)";
+        });
+      }
+      var roll = setInterval(function () { // near the edge of the window, the list moves along
+        var b = box.getBoundingClientRect(), step = y < b.top + 50 ? -9 : y > b.bottom - 50 ? 9 : 0, was = box.scrollTop;
+        box.scrollTop += step;
+        if (box.scrollTop !== was) draw();
+      }, 16);
+      function move(ev) { if (ev.pointerId === e.pointerId) { y = ev.clientY; draw(); } }
+      function end(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        clearInterval(roll);
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        row.classList.remove("dragging");
+        rows.forEach(function (r) { r.style.transform = ""; });
+        if (ev.type === "pointerup" && to !== from) done(from, to);
+      }
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
+  }
+
+  // --- Another order of the stories: tried on a copy, shown, and only then saved (order.js) ---
+  var wanted = null, orderRun = 0; // { ids, paused: { id: bool }, firm: { id: bool }, place: { id: where it stood }, changed }
+  function openOrder() {
+    startOrder();
+    $("orderDialog").showModal();
+    renderOrder();
+  }
+  function startOrder() {
+    wanted = { ids: O.list(state).order.map(function (x) { return x.id; }), paused: {}, firm: {}, place: {}, changed: false };
+    if ($("orderDialog").open) renderOrder();
+  }
+  function reorder(fn, focus) {
+    fn();
+    wanted.changed = true;
+    renderOrder(focus);
+  }
+  function moveStory(from, to) { wanted.ids.splice(to, 0, wanted.ids.splice(from, 1)[0]); }
+  function swapStories() {
+    var a = wanted.ids.indexOf($("swapA").value), b = wanted.ids.indexOf($("swapB").value);
+    if (a === -1 || b === -1 || a === b) return toast("Pick two different stories");
+    reorder(function () { var x = wanted.ids[a]; wanted.ids[a] = wanted.ids[b]; wanted.ids[b] = x; });
+  }
+  function shortDate(iso) { return iso ? E.isoToDate(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""; }
+  /** Draws the wished order at once, and what it leads to a moment later: that takes a while on a slow phone. */
+  function renderOrder(focus) {
+    var run = ++orderRun;
+    drawOrder(null, focus);
+    $("orderSave").disabled = true;
+    fill("orderResult", [el("p", { class: "muted" }, "Working it out…")]);
+    setTimeout(function () {
+      if (run !== orderRun || !$("orderDialog").open) return;
+      var out = O.arrange(state, wanted, clock());
+      drawOrder(out, focus);
+      fill("orderResult", orderResult(out).map(function (t) { return el("p", { class: t.warn ? "late" : "" }, t.text); }));
+      $("orderSave").disabled = !wanted.changed;
+    }, 30);
+  }
+  function drawOrder(out, focus) {
+    var rows = {}, now = O.list(state), after = out ? out.rows : now;
+    [now, after].forEach(function (l) { l.order.concat(l.paused, l.dated).forEach(function (x) { rows[x.id] = x; }); });
+    var aside = state.stories.filter(function (s) { return rows[s.id] && (s.id in wanted.paused ? wanted.paused[s.id] : s.paused); });
+    function line(id, i) {
+      var x = rows[id], firm = id in wanted.firm ? wanted.firm[id] : x.firm, last = wanted.ids.length - 1;
+      var handle = el("button", { class: "grip", "aria-label": "Drag " + x.title, tabindex: "-1" }, icon("i-grip"));
+      function arrow(name, to, label) { return el("button", { class: "btn btn-sm", "data-move": name + id, disabled: to < 0 || to > last, "aria-label": label + " " + x.title, onclick: function () { reorder(function () { moveStory(i, to); }, name + id); } }, icon(name)); }
+      var row = el("div", { class: "order-row c" + x.color }, handle,
+        el("div", { class: "order-main" }, el("strong", {}, x.title),
+          el("div", { class: "muted" }, el("span", {}, E.fmtDuration(x.mins)), out && x.start && el("span", {}, shortDate(x.start) + " to " + shortDate(x.finish)),
+            x.due && el("span", { class: out && x.finish > x.due ? "late" : "" }, "due " + shortDate(x.due) + (out && x.was && x.was.due && x.was.due !== x.due ? ", was " + shortDate(x.was.due) : "")), x.from && el("span", {}, "not before " + shortDate(x.from))),
+          el("div", { class: "order-more" }, el("button", { class: "link", onclick: function () { reorder(function () { wanted.paused[id] = true; wanted.place[id] = i; wanted.ids.splice(i, 1); }); } }, "Set aside"),
+            x.due && el("label", { class: "check" }, el("input", { type: "checkbox", checked: firm, onchange: function () { reorder(function () { wanted.firm[id] = !firm; }); } }), "Real deadline"))),
+        el("div", { class: "order" }, arrow("i-up", i - 1, "Move up"), arrow("i-down", i + 1, "Move down")));
+      sortable(row, handle, function (from, to) { reorder(function () { moveStory(from, to); }); });
+      return row;
+    }
+    var box = $("orderDialog"), top = box.scrollTop;
+    fill("orderList", [el("div", { class: "order-rows" }, wanted.ids.map(line)),
+      aside.length > 0 && el("div", { class: "order-aside" }, el("h3", {}, "Set aside"), aside.map(function (s) {
+        return el("div", { class: "row" }, el("span", { class: "grow" }, s.title + ", " + E.fmtDuration(rows[s.id].mins) + " left"), el("button", { class: "btn btn-sm", "aria-label": "Bring back " + s.title, onclick: function () {
+          reorder(function () { wanted.paused[s.id] = false; wanted.ids.splice(s.id in wanted.place ? wanted.place[s.id] : wanted.ids.length, 0, s.id); });
+        } }, "Bring back"));
+      })),
+      after.dated.length > 0 && el("p", { class: "muted" }, after.dated.map(function (x) { return x.title; }).join(", ") + (after.dated.length === 1 ? " has its own dates and stays." : " have their own dates and stay."))].filter(Boolean));
+    box.scrollTop = top;
+    [["swapA", 0], ["swapB", 1]].forEach(function (s) {
+      var was = $(s[0]).value;
+      options($(s[0]), wanted.ids.map(function (id) { return [id, rows[id].title]; }), wanted.ids.indexOf(was) !== -1 ? was : wanted.ids[s[1]]);
+    });
+    $("orderSwap").hidden = wanted.ids.length < 2;
+    var again = focus && document.querySelector('[data-move="' + CSS.escape(focus) + '"]');
+    if (again) (again.disabled ? again.parentNode.querySelector("button:not(:disabled)") || again : again).focus();
+  }
+  /** What the wished order leads to, in sentences: [{ text, warn }]. */
+  function orderResult(out) {
+    var say = [], days = out.end && out.wasEnd ? dayDiff(out.wasEnd, out.end) : 0, n = out.moved.length, placed = placedByUser().length;
+    if (!wanted.changed) return [{ text: "This is the order now." + (out.end ? " The last session is on " + prettyDate(out.end) + "." : "") }];
+    if (out.end) say.push({ text: "The last session is on " + prettyDate(out.end) + (days ? ", " + Math.abs(days) + (Math.abs(days) === 1 ? " day " : " days ") + (days > 0 ? "later" : "earlier") + " than now." : ", as now.") });
+    if (n) say.push({ text: (n === 1 ? "1 due date moves" : n + " due dates move") + " with the work." });
+    out.late.forEach(function (x) { say.push({ warn: true, text: "“" + x.title + "” would finish on " + prettyDate(x.finish) + ", after its due date " + prettyDate(x.due) + "." }); });
+    out.stuck.forEach(function (t) { say.push({ warn: true, text: "“" + t + "” cannot go ahead: a real deadline that is earlier comes first." }); });
+    if (state.rules.mode === "balanced") say.push({ text: "Your plan shares time between categories, so the order counts within each category." });
+    if (placed) say.push({ text: (placed === 1 ? "1 session you placed yourself stays" : placed + " sessions you placed yourself stay") + " where you put " + (placed === 1 ? "it." : "them.") });
+    return say;
+  }
+  function saveOrder() {
+    var out = O.arrange(state, wanted, clock()); // once more: another device may have changed something since
+    $("orderDialog").close();
+    undoable("Saved" + (out.end ? ". The last session is on " + prettyDate(out.end) : ""), function () { O.apply(state, out); replan(); }, "changing the order");
+    renderPlanner();
+  }
+
   // --- Stories ---
   function renderStories(done) {
+    $("orderBtn").hidden = state.stories.length < 2;
     fill("storyEditor", state.stories.length ? state.stories.map(function (story) {
       var p = S.storyProgress(state, story.id), pct = p.mins ? Math.round(p.minsDone / p.mins * 100) : 0;
       var steps = state.queue.filter(function (q) { return q.storyId === story.id; });
@@ -1687,7 +1890,7 @@
       var box = el("details", { class: "story c" + story.color, open: !!openStories[story.id], ontoggle: function () { openStories[story.id] = box.open; } },
         el("summary", {},
           el("div", { class: "story-head" }, el("strong", {}, story.title),
-            el("span", { class: "muted" }, [p.stepsDone + " of " + p.steps + " steps", p.mins > p.minsDone && E.fmtDuration(p.mins - p.minsDone) + " left", p.finish ? "finishes " + prettyDate(p.finish) + (story.due ? ", due " + prettyDate(story.due) : "") : story.due && "due " + prettyDate(story.due)].filter(Boolean).map(function (t) { return el("span", {}, t); }))),
+            el("span", { class: "muted" }, [p.stepsDone + " of " + p.steps + " steps", story.paused && "set aside", p.mins > p.minsDone && E.fmtDuration(p.mins - p.minsDone) + " left", p.finish ? "finishes " + prettyDate(p.finish) + (story.due ? ", due " + prettyDate(story.due) : "") : story.due && "due " + prettyDate(story.due)].filter(Boolean).map(function (t) { return el("span", {}, t); }))),
           el("div", { class: "bar" }, bar)));
       box.dataset.story = story.id;
       return lazy(box, function () {
@@ -1706,12 +1909,16 @@
           el("div", { class: "row" },
             swatches("Colour of " + story.title, story.color, function (i) { story.color = i; changed(); }),
             el("button", { class: "btn btn-sm", onclick: function () { openStory(story); } }, "Edit story"),
+            el("button", { class: "btn btn-sm", onclick: function () {
+              undoable(story.paused ? "“" + story.title + "” is back in the plan" : "“" + story.title + "” is set aside. Its steps and finished work are kept", function () { story.paused = !story.paused; inputsEdited(); }, (story.paused ? "bringing back “" : "setting aside “") + story.title + "”");
+              renderPlanner();
+            } }, story.paused ? "Bring back" : "Set aside"),
             el("button", { class: "btn btn-sm btn-danger", onclick: function () {
               undoable("Story and its steps deleted", function () {
                 state.stories.splice(state.stories.indexOf(story), 1);
                 state.queue = state.queue.filter(function (q) { return q.storyId !== story.id; });
                 inputsEdited();
-              });
+              }, "deleting “" + story.title + "”");
             } }, "Delete story")));
       });
     }) : [el("p", { class: "muted" }, "No stories yet.")]);
@@ -1740,6 +1947,7 @@
     $("storyPriority").value = from.priority || "normal";
     $("storyFrom").value = from.from || "";
     $("storyDue").value = from.due || "";
+    $("storyFirm").checked = !!from.firm;
     $("storyNote").value = from.note || "";
     $("storySteps").value = "";
     $("splitTotal").value = task ? E.fmtDuration(taskLeft(task)) : "";
@@ -1768,14 +1976,14 @@
     if (e.submitter && e.submitter.value === "cancel") return;
     var values = {
       title: $("storyTitle").value.trim() || "Untitled", track: $("storyTrack").value.trim() || "General", note: $("storyNote").value.trim(),
-      priority: $("storyPriority").value, from: $("storyFrom").value, due: $("storyDue").value
+      priority: $("storyPriority").value, from: $("storyFrom").value, due: $("storyDue").value, firm: $("storyFirm").checked && !!$("storyDue").value
     };
     var id = storyEdit.story ? storyEdit.story.id : S.uid("y"), taskId = storyEdit.task && storyEdit.task.id;
     var steps = parseSteps($("storySteps").value, { id: id, track: values.track });
     if (taskId && !steps.length) { e.preventDefault(); return toast("Add at least one step"); }
     undoable("Story saved", function () {
       var story = state.stories.find(function (s) { return s.id === id; });
-      if (!story) state.stories.push(story = { id: id, color: state.stories.length % (COLORS - 1) });
+      if (!story) state.stories.push(story = { id: id, color: state.stories.length % (COLORS - 1), paused: false });
       Object.assign(story, values);
       state.queue.forEach(function (q) { if (q.storyId === id) q.track = values.track; });
       var at = state.queue.length, task = taskId && state.queue.find(function (q) { return q.id === taskId; });
@@ -1911,12 +2119,12 @@
     undoable("Added " + list.length + (list.length === 1 ? " task" : " tasks"), function () {
       var story = storyName && state.stories.find(function (s) { return s.title === storyName; });
       if (storyName && !story) {
-        story = { id: S.uid("y"), title: storyName, track: track || list[0].track, note: "", priority: "normal", from: "", due: "", color: state.stories.length % (COLORS - 1) };
+        story = { id: S.uid("y"), title: storyName, track: track || list[0].track, note: "", priority: "normal", from: "", due: "", firm: false, paused: false, color: state.stories.length % (COLORS - 1) };
         state.stories.push(story);
       }
       list.forEach(function (t) { state.queue.push(S.newTask({ storyId: story ? story.id : "", track: story ? story.track : track || t.track, title: t.title, kind: t.kind, min1x: t.min1x, note: t.note, link: t.link, priority: t.priority, due: t.due, from: t.from })); });
       replan();
-    });
+    }, "adding " + list.length + (list.length === 1 ? " task" : " tasks"));
     $("importText").value = "";
   });
   ["folderInput", "filesInput"].forEach(function (id) {
@@ -1971,7 +2179,7 @@
     state = next;
     seen = F.look(state);
     unscheduled = [];
-    carried = [];
+    carried = []; followed = [];
     if (cloud) cloud.fresh = false; // until the server has answered for this plan
     openDays = {}; openTasks = {}; openStories = {}; calStart = "";
     if (settle()) save(); else persist();
@@ -1980,6 +2188,7 @@
     $("generalNotes").value = state.notes;
     if (cloud && cloud.ready) cloud.follow();
     share();
+    keepDay();
     newDay();
   }
   function openPlan(id) {
@@ -2015,6 +2224,7 @@
       var other = lib.list().find(function (p) { return ids.indexOf(p.id) === -1; });
       if (!other || !openPlan(other.id)) showPlan(S.emptyState(todayISO()));
     }
+    raws.forEach(function (raw) { if (raw) keepVersion(S.normalize(raw, todayISO()), "change", "deleting this plan"); });
     ids.forEach(function (id) { lib.remove(id); });
     raws.forEach(function (raw) { if (raw) files.trash(raw); });
     announce(ids);
@@ -2029,6 +2239,7 @@
   }
   var picked = {}; // plans ticked in the dialog
   function renderPlans() {
+    renderDeleted();
     var facts = lib.list().map(function (p) {
       var x = { id: p.id, name: p.name, open: p.id === state.planId, apart: false, tasks: "", updatedAt: 0, done: 0, info: "This plan could not be read", about: "" };
       try {
@@ -2065,6 +2276,26 @@
         } }, "Duplicate"),
         el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + p.name, onclick: function () { deletePlans([p.id]); } }, "Delete"));
     }));
+  }
+  /** Plans that were deleted and still have a version on this device. */
+  function renderDeleted() {
+    var all = lib.index().plans, ids = Object.keys(all).filter(function (id) { return all[id].deleted; });
+    Promise.all(ids.map(function (id) { return kept.list(id).then(function (l) { return l[0]; }); })).then(function (list) {
+      list = list.filter(Boolean).sort(function (a, b) { return b.at - a.at; });
+      $("deletedPlans").hidden = !list.length;
+      fill("deletedList", list.map(function (v) {
+        return el("div", { class: "version-row" }, el("div", { class: "grow" }, el("strong", {}, v.planName), el("div", {}, versionInfo(v))), el("button", { class: "btn btn-sm", "aria-label": "Bring back " + v.planName, onclick: function () {
+          kept.read(v.id).then(function (raw) {
+            var plan = S.normalize(raw, todayISO());
+            lib.write(plan);
+            files.save(plan);
+            announce([plan.planId]);
+            if (openPlan(plan.planId)) toast("“" + v.planName + "” is back");
+            renderPlans();
+          }).catch(function (err) { toast("Could not bring it back: " + err.message); });
+        } }, "Bring back"));
+      }));
+    }).catch(function () {});
   }
   $("planForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -2169,7 +2400,10 @@
       adding(on);
     },
     theme: function () { setTheme(T.apply() ? "dark" : "light"); },
-    releaseAll: function () { undoable("The planner decides about every session again", function () { placedByUser().forEach(E.release); inputsEdited(); }); },
+    releaseAll: function () { undoable("The planner decides about every session again", function () { placedByUser().forEach(E.release); inputsEdited(); }, "letting the planner decide about every session"); },
+    openOrder: openOrder, orderReset: startOrder, orderSwap: swapStories, orderSave: saveOrder,
+    orderClose: function () { $("orderDialog").close(); },
+    versionsClose: function () { $("versionsDialog").close(); },
     replan: function () { doReplan(); switchTab("schedule"); },
     openReplan: openReplan,
     replanHours: function () { $("replanDialog").close(); switchTab("planner"); switchPart("times"); },
@@ -2204,7 +2438,7 @@
         dropEmptyDays();
         state.history = {}; state.dirty = false; unscheduled = [];
         state.rules.startDate = todayISO();
-      });
+      }, "clearing the plan");
     },
     ics: function () { download("time-planner.ics", "text/calendar;charset=utf-8", S.toICS(state, new Date())); },
     exportJson: function () { download(state.rules.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") + "-plan.json", "application/json", JSON.stringify(state, null, 2)); },
@@ -2307,7 +2541,7 @@
     if (action === "replace") swapPlan(next, "Plan updated", $("importSettings").value);
   });
   /** Puts other contents into the open plan, which stays the same plan for sync and files. Events and what was finished stay. `own` as in addPlan. */
-  function swapPlan(next, message, own) {
+  function swapPlan(next, message, own, big) {
     undoable(message, function () {
       var was = state, keep = !S.isBlank(was) || Object.keys(was.marks).length > 0;
       if (keep) {
@@ -2324,7 +2558,7 @@
       seen = F.look(state, was); // ticks that the new contents lack were not taken back by the user, but the tasks were swapped
       settle();
       return message + (!keep ? "" : own === "all" ? ". Its settings count for all your plans" : (own ? ". Your " : ". Your settings, ") + "events and finished sessions are kept");
-    });
+    }, big || "putting other contents into it");
   }
 
   // --- Optional sync ---
@@ -2421,6 +2655,7 @@
       var local = null;
       try { local = id === state.planId ? state : readPlan(id); } catch (e) {}
       if (local && local.updatedAt > remote[id].mt) { lib.write(local, Date.now()); news.push(id); return; } // edited after it was deleted elsewhere
+      if (local) keepVersion(local, "change", "it was deleted on another device");
       lib.remove(id, remote[id].mt);
       if (id !== state.planId) return;
       var other = lib.list()[0];
@@ -2640,26 +2875,87 @@
       return navigator.clipboard.writeText(text).then(function () { toast("Setup code copied"); });
     }).catch(function () { toast("Select the code and copy it"); });
   }
-  /** Every save on GitHub is kept, so the open plan can go back to any of them. */
+  // --- Earlier versions: kept on this device (versions.js), and every save on GitHub ---
+  function moment(at) { return new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  function versionInfo(v) { return moment(v.at) + ". " + v.tasks + (v.tasks === 1 ? " task" : " tasks") + (v.done ? ", " + v.done + (v.done === 1 ? " session" : " sessions") + " done" : "") + (v.finish ? ", last session " + prettyDate(v.finish) : ""); }
   function showVersions() {
-    var mine = cloud, id = state.planId;
-    fill("versionList", [el("p", { class: "muted" }, "Loading…")]);
+    $("versionName").value = "";
     $("versionSettings").checked = false;
+    $("versionCloud").open = false;
+    $("versionCloud").hidden = !(cloud && cloud.vault && cloud.ready);
+    fill("cloudList", []);
+    fill("versionList", [el("p", { class: "muted" }, "Loading…")]);
     $("versionsDialog").showModal();
-    mine.vault.history(mine.file(id)).then(function (all) {
-      fill("versionList", all.length < 2 ? [el("p", { class: "muted" }, "No earlier versions yet. Every change you make is kept from now on.")] : all.slice(1).map(function (v) {
-        var when = new Date(v.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-        return el("div", { class: "row version-row" }, el("span", {}, when), el("button", { type: "button", class: "btn btn-sm", "aria-label": "Restore " + when, onclick: function () {
-          mine.vault.readOld(mine.file(id), v.id).then(function (raw) {
-            var next = S.normalize(raw, todayISO());
-            next.dirty = next.dirty || next.rules.auto;
-            $("versionsDialog").close();
-            if (state.planId === id) swapPlan(next, "Restored the version of " + when, !$("versionSettings").checked ? "" : state.apart ? "apart" : "all");
-          }).catch(function (err) { toast("Could not restore: " + err.message); });
-        } }, "Restore"));
-      }));
-    }).catch(function (err) { fill("versionList", [el("p", { class: "muted" }, err.message)]); });
+    renderVersions();
   }
+  function renderVersions() {
+    var id = state.planId;
+    return kept.list(id).then(function (all) {
+      if (id !== state.planId) return;
+      var own = all.filter(function (v) { return v.kind === "own"; }), auto = all.filter(function (v) { return v.kind !== "own"; });
+      function row(v) {
+        var name = v.kind === "own" ? v.title : v.kind === "day" ? "Start of " + prettyDate(v.date) : "Before " + v.title;
+        return versionRow(name, versionInfo(v), function () { return kept.read(v.id); }, v.kind === "own" && el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + name, onclick: function () {
+          if (confirm("Delete the version “" + name + "”? This cannot be undone.")) kept.remove(v.id).then(renderVersions);
+        } }, "Delete"));
+      }
+      fill("versionList", [el("h3", {}, "Saved by you"), own.length ? el("div", {}, own.map(row)) : el("p", { class: "muted" }, "None yet. When the plan is as you want it, give it a name above and save it."),
+        el("h3", {}, "Kept by the app"), auto.length ? el("div", {}, auto.slice(0, 5).map(row)) : el("p", { class: "muted" }, "None yet."),
+        auto.length > 5 && lazy(el("details", {}, el("summary", {}, "Older ones (" + (auto.length - 5) + ")")), function () { return el("div", {}, auto.slice(5).map(row)); })].filter(Boolean));
+    }).catch(function (err) { fill("versionList", [el("p", { class: "muted" }, "This browser does not let the app keep versions: " + err.message)]); });
+  }
+  /** One version. "Look" first says what going back would change; only then it can be done. read: gives the plan, a promise. */
+  function versionRow(name, info, read, extra) {
+    var says = el("div", { class: "version-says", role: "status" });
+    return el("div", { class: "version-row" }, el("div", { class: "grow" }, el("strong", {}, name), info && el("div", {}, info)),
+      el("div", { class: "row" }, extra, el("button", { class: "btn btn-sm", "aria-label": "Look at " + name, onclick: function () {
+        var id = state.planId;
+        says.replaceChildren("Loading…");
+        read().then(function (raw) {
+          var plan = S.normalize(raw, todayISO());
+          says.replaceChildren(el("ul", {}, whatReturns(X.compare(state, plan)).map(function (t) { return el("li", {}, t); })),
+            el("button", { class: "btn btn-sm btn-primary", onclick: function () { if (id === state.planId) goBack(plan, name); } }, "Go back to this version"));
+        }).catch(function (err) { says.replaceChildren("Could not read it: " + err.message); });
+      } }, "Look")), says);
+  }
+  function some(list) { return list.slice(0, 3).join(", ") + (list.length > 3 ? " and " + (list.length - 3) + " more" : ""); }
+  function whatReturns(x) {
+    var say = [];
+    if (x.order) say.push("The stories go back to the order they had.");
+    if (x.dates) say.push(x.dates === 1 ? "1 due date changes back." : x.dates + " due dates change back.");
+    if (x.aside) say.push(x.aside === 1 ? "1 story that is set aside now returns, or the other way round." : x.aside + " stories that are set aside now return, or the other way round.");
+    if (x.back.length) say.push((x.back.length === 1 ? "1 task comes back: " : x.back.length + " tasks come back: ") + some(x.back) + ".");
+    if (x.gone.length) say.push((x.gone.length === 1 ? "1 task that you added since then goes: " : x.gone.length + " tasks that you added since then go: ") + some(x.gone) + ".");
+    return say.length ? say : ["The tasks, their order and their dates are the same as now."];
+  }
+  /** What belongs to the days since then stays: finished sessions and events (swapPlan), the record of the days, and newer notes. */
+  function goBack(plan, name) {
+    var own = !$("versionSettings").checked ? "" : state.apart ? "apart" : "all";
+    Object.keys(state.history).forEach(function (d) { plan.history[d] = S.clone(state.history[d]); });
+    if (state.notesMt > plan.notesMt) { plan.notes = state.notes; plan.notesMt = state.notesMt; }
+    plan.dirty = plan.dirty || plan.rules.auto;
+    $("versionsDialog").close();
+    swapPlan(plan, "You are back at “" + name + "”", own, "going back to “" + name + "”");
+    renderPlanner();
+  }
+  $("versionForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("versionName").value.trim() || "My version";
+    kept.keep(state, "own", name, todayISO(), Date.now()).then(function () {
+      $("versionName").value = "";
+      toast("Saved the version “" + name + "”");
+      return renderVersions();
+    }).catch(function (err) { toast("Could not save the version: " + err.message); });
+  });
+  $("versionCloud").addEventListener("toggle", function () {
+    var mine = cloud, id = state.planId;
+    if (!this.open || !mine || !mine.vault) return;
+    fill("cloudList", [el("p", { class: "muted" }, "Loading…")]);
+    mine.vault.history(mine.file(id)).then(function (all) {
+      fill("cloudList", all.length < 2 ? [el("p", { class: "muted" }, "No earlier versions yet. Every change you make is kept from now on.")] :
+        all.slice(1).map(function (v) { return versionRow(moment(v.at), "", function () { return mine.vault.readOld(mine.file(id), v.id); }); }));
+    }).catch(function (err) { fill("cloudList", [el("p", { class: "muted" }, err.message)]); });
+  });
   function forcePush() {
     if (!cloud || !cloud.ready) return toast("Connect first");
     cloud.get(state.planId).then(function (remote) {
@@ -2717,6 +3013,9 @@
     });
   });
   var lastTick = nowMin();
+  function notify(title, text, tag) {
+    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, { body: text, icon: "icon.svg", tag: tag }); }).catch(function () {});
+  }
   function notifyStarts() {
     var now = nowMin(), day = state.schedule.find(function (d) { return d.date === todayISO(); });
     if (notifyOn()) {
@@ -2724,8 +3023,11 @@
         .map(function (x) { return { id: x.routine.id, title: x.routine.title, track: "Routine", at: x.start, dur: x.routine.dur }; });
       (day ? day.slots : []).concat(routines).forEach(function (s) {
         if (s.done || s.at <= lastTick || s.at > now) return;
-        var body = { body: range(s) + ", " + s.track, icon: "icon.svg", tag: s.id };
-        navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(s.title, body); }).catch(function () {});
+        notify(s.title, range(s) + ", " + s.track, s.id);
+      });
+      state.rules.habits.forEach(function (h) { // half an hour before it usually happens, when there is still time to do something else
+        var usual = h.show && H.pattern(h, todayISO()).time, at = usual ? (usual.from + 1410) % 1440 : -1;
+        if (at > lastTick && at <= now) notify(h.title, "It often happens from " + E.fmtTime(usual.from) + "." + (h.instead ? " Instead: " + h.instead : ""), h.id);
       });
     }
     lastTick = now;
@@ -2758,7 +3060,9 @@
   if (settle()) save(); else persist();
   renderAll();
   share();
+  keepDay();
   newDay();
+  kept.tidy(Object.keys(lib.index().plans).filter(function (id) { return !lib.index().plans[id].deleted; }), Date.now() - 60 * 864e5).catch(function () {});
   if (files.supported) files.restore(allPlans).catch(filesFailed);
   else {
     $("filesChoose").hidden = true;

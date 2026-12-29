@@ -3,7 +3,7 @@
 window.PlannerStore = (function () {
   var E = window.PlannerEngine, P = window.PlannerPrayer, D = window.PlannerDays;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
-  var VERSION = 9;
+  var VERSION = 10;
   var seq = 0;
 
   function uid(prefix) {
@@ -22,7 +22,7 @@ window.PlannerStore = (function () {
       name: "My plan", startDate: today, speed: 1, breakMin: 10, minChunk: 25, maxChunk: 90,
       mode: "sequential", alertMin: 10, auto: true, defaultMin: 30, minPerPage: 2, weekStart: 0, categories: [],
       week: week([0, 1, 2, 3, 4], "09:00", "17:00", 360),
-      periods: Object.keys(D.OCCASIONS).map(newPeriod), days: {}, routines: [], habits: [], learn: true, boost: { until: "", mins: 0 }, hushed: {},
+      periods: Object.keys(D.OCCASIONS).map(newPeriod), days: {}, routines: [], habits: [], learn: true, autoDates: false, boost: { until: "", mins: 0 }, hushed: {},
       prayer: P.defaults(),
       blocks: [{ id: "lunch", name: "Lunch", start: "13:00", dur: 60, days: [] }]
     };
@@ -107,10 +107,11 @@ window.PlannerStore = (function () {
     Object.keys(raw).forEach(function (id) {
       var e = raw[id];
       if (!e || typeof e !== "object" || !isIso(e.date)) return;
-      var c = { date: e.date, t: Math.round(num(e.t, 0, 0, 1439)), why: str(e.why).trim(), mt: num(e.mt, 0, 0, 1e15), off: !!e.off };
+      var c = { date: e.date, t: Math.round(num(e.t, 0, 0, 1439)), why: str(e.why).trim(), mt: num(e.mt, 0, 0, 1e15), off: !!e.off, won: !!e.won };
       if (!c.off || c.mt >= oldest) log[id] = c;
     });
-    return { id: str(h.id), title: str(h.title).trim() || "Untitled", instead: str(h.instead).trim(), from: isIso(h.from) ? h.from : today, t: Math.round(num(h.t, 0, 0, 1439)), show: h.show !== false, log: log };
+    return { id: str(h.id), title: str(h.title).trim() || "Untitled", instead: str(h.instead).trim(), from: isIso(h.from) ? h.from : today, t: Math.round(num(h.t, 0, 0, 1439)), show: h.show !== false,
+      limit: Math.round(num(h.limit, 0, 0, 99)), per: h.per === "week" ? "week" : "day", log: log };
   }
 
   // --- Validation: everything read from storage, a file or the cloud goes through normalize() ---
@@ -139,7 +140,7 @@ window.PlannerStore = (function () {
     return {
       id: str(q.id), track: str(q.track).trim() || "General", title: str(q.title, "Untitled"), kind: str(q.kind, "task") || "task",
       min1x: E.parseDuration(q.min1x), note: str(q.note), link: /^https?:\/\//i.test(link) ? link : "",
-      priority: priority(q.priority), due: isIso(q.due) ? q.due : "", from: isIso(q.from) ? q.from : "", storyId: str(q.storyId)
+      priority: priority(q.priority), due: isIso(q.due) ? q.due : "", from: isIso(q.from) ? q.from : "", firm: !!q.firm, storyId: str(q.storyId)
     };
   }
   function priority(v) { return v === "high" || v === "low" ? v : "normal"; }
@@ -205,6 +206,11 @@ window.PlannerStore = (function () {
     8: function (old) { // habits to stop were added; an older app would drop them without a word
       var s = clone(old);
       s.version = 9;
+      return s;
+    },
+    9: function (old) { // stories set aside, real deadlines, resisted urges and limits; an older app would drop them
+      var s = clone(old);
+      s.version = 10;
       return s;
     }
   };
@@ -315,7 +321,7 @@ window.PlannerStore = (function () {
       }),
       week: cleanWeek(r.week, d.week), periods: r.periods ? cleanPeriods(r.periods) : d.periods, days: days,
       prayer: prayer(r.prayer),
-      learn: r.learn !== false, boost: { until: r.boost && isIso(r.boost.until) ? r.boost.until : "", mins: num(r.boost && r.boost.mins, 0, 0, 240) }, hushed: {},
+      learn: r.learn !== false, autoDates: r.autoDates === true, boost: { until: r.boost && isIso(r.boost.until) ? r.boost.until : "", mins: num(r.boost && r.boost.mins, 0, 0, 240) }, hushed: {},
       routines: list(r.routines).map(function (x) {
         var c = cleanRoutine(x, E.addDays(today, -400));
         if (!c.id || routineIds["$" + c.id]) c.id = uid("r");
@@ -344,7 +350,7 @@ window.PlannerStore = (function () {
     var stories = list(raw.stories).filter(function (s) { return str(s.id) && !storyIds["$" + s.id] && (storyIds["$" + s.id] = true); }).map(function (s, i) {
       return {
         id: str(s.id), title: str(s.title, "Untitled"), track: str(s.track).trim() || "General", note: str(s.note),
-        priority: priority(s.priority), due: isIso(s.due) ? s.due : "", from: isIso(s.from) ? s.from : "",
+        priority: priority(s.priority), due: isIso(s.due) ? s.due : "", from: isIso(s.from) ? s.from : "", firm: !!s.firm, paused: !!s.paused,
         color: Math.round(num(s.color, i % 7, 0, 7)) // each its own; 7 is grey, which only the user picks
       };
     });
@@ -456,11 +462,11 @@ window.PlannerStore = (function () {
   }
 
   // --- Stories: a big goal whose steps are ordinary tasks with its storyId ---
-  /** Tasks as the scheduler should see them: steps take over their story's dates and priority unless they set their own. */
+  /** Tasks as the scheduler should see them: steps take over their story's dates and priority unless they set their own. Stories set aside are left out. */
   function planQueue(state) {
     var byId = {};
     state.stories.forEach(function (s) { byId[s.id] = s; });
-    return state.queue.map(function (q) {
+    return state.queue.filter(function (q) { return !(byId[q.storyId] && byId[q.storyId].paused); }).map(function (q) {
       var s = byId[q.storyId];
       if (!s) return q;
       return Object.assign({}, q, {

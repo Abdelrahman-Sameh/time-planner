@@ -11,7 +11,7 @@
  * Keys: "rule:NAME", "period:ID", "block:ID", "routine:ID", "habit:ID", "day:DATE", "event:SLOT", "done:SLOT", "task:ID", "story:ID".
  * Ticks of routines and entries of habits have their own times in the log. Pure functions, no page and no storage. */
 window.PlannerShared = (function () {
-  var RULES = ["week", "prayer", "speed", "breakMin", "minChunk", "maxChunk", "mode", "alertMin", "auto", "defaultMin", "minPerPage", "weekStart", "learn"];
+  var RULES = ["week", "prayer", "speed", "breakMin", "minChunk", "maxChunk", "mode", "alertMin", "auto", "defaultMin", "minPerPage", "weekStart", "learn", "autoDates"];
   var LISTS = { period: "periods", block: "blocks", routine: "routines", habit: "habits" };
   var LOGS = { routine: "routines", habit: "habits" }; // with a log, whose entries count one by one
   var NAMES = { "rule:week": "usual week", "rule:prayer": "prayer times", "rule:mode": "order", block: "busy times", day: "changed days", rule: "planning rules" };

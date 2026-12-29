@@ -61,7 +61,7 @@ Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-ta
 - `theme.js` sets `.home-screen` in the iPhone app, where the clock is always white: what lies behind it must stay dark.
 - Symbols are `<symbol>`s in `index.html`, used through `icon("i-NAME")`.
 
-### State (version 9)
+### State (version 10)
 
 `{ version, planId, rev, updatedAt, notes, notesMt, dirty, apart, marks, history, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. The other `study_planner_*` keys (theme, view, sync) are from the app's first name; renaming them would reset people's settings. Code that writes a plan to storage must also call `files.save(plan)` (`persist()` does). Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
 
@@ -72,11 +72,11 @@ Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-ta
 - `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
 - All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
 - Routines live in `rules.routines` with their own `log` per date (`v`: 1 done, -1 skipped, 0 neither; `mt` for merging). They are never tasks or slots.
-- Habits to stop live in `rules.habits`. Their log has one entry per time, under its own id, so entries from two devices never collide. A removed entry stays with `off: true`. Never drop real entries by age: the longest time would become wrong.
+- Habits to stop live in `rules.habits`. Their log has one entry per time, under its own id, so entries from two devices never collide. A removed entry stays with `off: true`. Never drop real entries by age: the longest time would become wrong. An entry with `won` is a resisted urge: `times()` and `on()` leave it out.
 - `slot.est` is the time the estimate gave a finished session, set in `setDone()`; comparing it with `dur` is how the real pace is learned. `history` holds planned and done minutes per day.
 - For a format change, raise `VERSION` and add a step to `MIGRATIONS` in `store.js`. Older app versions refuse newer data, and sync stops rather than overwrite it.
 
-To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. While a Planner field has focus, `whenIdle()` holds back updates from outside, because the fields edit `state` directly. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Undo puts the whole plan back, so `persist()` takes the offer away at the next change. Set `slot.mt` via `touch()` when changing `done` or `comment`.
+To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. While a Planner field has focus, `whenIdle()` holds back updates from outside, because the fields edit `state` directly. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Undo puts the whole plan back, so `persist()` takes the offer away at the next change. For a big change, pass what is about to happen as its third argument (such as "changing the order"): the plan from before is then kept under Earlier versions (`versions.js`), on this device only. Set `slot.mt` via `touch()` when changing `done` or `comment`.
 
 ### What all plans share
 
@@ -105,7 +105,8 @@ Settings, routines, habits, events and finished sessions belong to the person, n
 - What a move does is said by comparing the plan before and after (`whereItWent()` in `app.js`), so the message is never a guess.
 - Always schedule with `A.rules(state)`, not `state.rules`: it adds the learned `pace` per category and `load` per weekday. They are computed each time and never stored. Convert between minutes and credit with `speedFor(track)`.
 - `newDay()` closes past days (`A.closeDays`) and replans. It does nothing while typing, with a dialog open, with `rules.auto` or `rules.learn` off, or until a synced plan has been compared with the server (`cloud.fresh`).
-- Due dates never move by themselves: some are real deadlines. When they no longer fit, `A.late()` lists them, and the ways out in `adapt.js` (`newDates`, `moreTime`, `goFirst`) are laid out on a copy first, so the window can say what each leads to. New dates keep the order of the old ones, because that is the order of the work.
+- Due dates move by themselves only with `rules.autoDates`, which the user switches on: once a morning (`followDates`), with a notice that can put them back. A `firm` date is a real deadline and never moves. When they no longer fit, `A.late()` lists them, and the ways out in `adapt.js` (`newDates`, `moreTime`, `goFirst`) are laid out on a copy first, so the window can say what each leads to. New dates keep the order of the old ones, because that is the order of the work.
+- The order of work is priority, due date, list order. So a new order of the stories has to deal out all three again: always through `arrange` in `order.js`, never by moving entries of a list. A story with `paused` keeps its steps, and `planQueue` leaves them out.
 - What the user set is changed only by an accepted suggestion or way out, inside `undoable()`. New automatic behaviour has to follow that line.
 - Timed routines come out of `blocksFor` with `routine: id`, after prayers. Up to 3 hours long, they move behind a prayer; longer ones (sleep, a job) may run over it.
 - `dirty` with `rules.auto` on means "lay out again when opened" (`settle()`): used after migrations and imports.

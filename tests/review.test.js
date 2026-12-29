@@ -59,8 +59,8 @@ test("review: routines count the days they were due; a skipped day and today do 
 test("review: habits to stop, with the week before only if they were counted then", () => {
   const habit = (title, from, days, over) => S.newHabit({ title, from: day(from), t: 0, log: Object.fromEntries(days.map((n, i) => ["e" + i, { date: day(n), t: 1, mt: 1 }])), ...over });
   const p = plan({}, { rules: { habits: [habit("Old", -30, [-6, -5, -1, 1]), habit("New", 0, [2, 2]), habit("Hidden", -30, [1], { show: false }), habit("Next", 9, [])] } });
-  assert.deepEqual(V.week(p, SUN, day(7)).habits, [{ title: "Old", n: 1, before: 3 }, { title: "New", n: 2, before: -1 }]);
-  assert.deepEqual(V.week(p, SUN, day(2)).habits[0], { title: "Old", n: 1, before: 2 }, "the same days of the week before");
+  assert.deepEqual(V.week(p, SUN, day(7)).habits, [{ title: "Old", n: 1, before: 3, won: 0 }, { title: "New", n: 2, before: -1, won: 0 }]);
+  assert.deepEqual(V.week(p, SUN, day(2)).habits[0], { title: "Old", n: 1, before: 2, won: 0 }, "the same days of the week before");
 });
 
 test("review: an empty week says so, and a coming week is never compared", () => {

@@ -19,6 +19,8 @@ Where to find what, and where to change it. How the parts connect is in [ARCHITE
 | Habits to stop: what is counted, when a pattern counts | `habits.js`; the screens are `habitRow` and `habitCard` in `app.js` |
 | What the app learns or suggests | `adapt.js` |
 | What to do about missed due dates | `newDates`, `moreTime` and `goFirst` in `adapt.js`; the window is `renderReplan` in `app.js` |
+| The order of the stories, setting one aside | `order.js`; the window is `openOrder` and `drawOrder` in `app.js` |
+| Earlier versions, and what is kept before a big change | `versions.js`; `keepVersion`, `undoable` and `goBack` in `app.js` |
 | What happens on a new day | `newDay` in `app.js`, `closeDays` in `adapt.js` |
 | A kind of material to import | `KINDS` in `importer.js`, and a symbol `k-NAME` in `index.html` |
 | The Today screen | `renderToday`, `skyStrip`, `nowLine`, `renderWeekStrip` in `app.js` |
@@ -107,7 +109,10 @@ Pure modules have no page and no storage, so they can be tested with Node.
 
 | Function | Does |
 |---|---|
-| `times(h)` | Every time it happened, the oldest first |
+| `times(h)`, `wins(h)` | Every time it happened, and every time the user resisted, the oldest first |
+| `budget(h, today, weekStart)` | With a limit: how much of it is used today or this week |
+| `kept(h, today, weekStart)` | How many of the last 30 days or 8 weeks stayed within the limit |
+| `goal(mins)` | The next round number of days without it |
 | `stats(h, today, now)` | Time since the last one, the longest time before, counts |
 | `span(mins)` | "12 days", "5 hours" |
 | `pattern(h, today)`, `risky(h, today, now)` | Usual time and reason; whether that time is near |
@@ -183,6 +188,27 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | `moreTime(state, opts, kind)` | Way out: the least extra time that is enough, on the long days (`long`) or every day (`each`) |
 | `goFirst(state, item, opts)` | Way out: one task or story before everything else, if that helps |
 | `applyWay(state, way)` | Writes the chosen one into the plan |
+| `firm(state)` | The real deadlines, which never move: `{ id: true }` |
+| `laid(state, opts)` | A copy of the plan, laid out, to see what a change leads to |
+
+### order.js
+
+`window.PlannerOrder`, `O` in `app.js`. Pure.
+
+| Function | Does |
+|---|---|
+| `list(state)` | The stories with open work in the order the planner takes them, those whose steps have their own dates, and those set aside |
+| `arrange(state, want, opts)` | Tries another order, stories set aside or real deadlines on a copy: the new dates, what will be late, what cannot follow |
+| `apply(state, plan)` | Writes a tried change into the plan |
+
+### versions.js
+
+`window.PlannerVersions`, `X` in `app.js`. The store is passed in by tests.
+
+| Function | Does |
+|---|---|
+| `create(store)` | `list`, `keep`, `read`, `remove` and `tidy` for the versions on this device |
+| `compare(now, then)` | What going back would bring back and take away |
 
 ### review.js
 
@@ -256,8 +282,11 @@ Everything on the page. Exposes nothing. In this order:
 | Last-minute changes | `interrupt`, `extraTime`, `takeDayOff` |
 | Notices and a new day | `renderBanners`, `newDay` |
 | Due dates that no longer fit | `lateBanner`, `openReplan`, `renderReplan`, `takeWay` |
+| The order of the stories | `openOrder`, `reorder`, `moveStory`, `drawOrder`, `saveOrder`, `sortable` |
+| Earlier versions | `keepVersion`, `keepDay`, `showVersions`, `versionRow`, `goBack`, `renderDeleted` |
+| Due dates that move by themselves | `followDates`, `followedBanner` |
 | Today | `renderToday`, `renderWeekStrip`, `skyStrip`, `nowLine` |
-| Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `later` |
+| Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `resisted`, `later` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
 | Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
 | Looking back on a week | `renderReview`, `versus`, `openReview`, `lastWeekBanner` |

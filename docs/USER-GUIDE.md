@@ -193,6 +193,17 @@ Tap it and change its time, or drag it in the day or week view. Before you save,
 
 What is still open at the end of a day moves on by itself.
 
+### Changing the order of big goals
+
+For a big change, such as doing one course before another. Open **Planner → Change order** in the Stories section.
+
+- **Drag** a story by its handle, or use the arrows. On a phone too.
+- **Swap** two stories: choose both at the top and press **Swap**. The work in between stays in its place.
+- **Set aside** takes a story out of the plan without deleting anything. To put one course in the place of another, move the new one there and set the old one aside. **Bring back** returns it with all its steps and finished work.
+- **Real deadline** marks a due date that must not move, such as a booked exam.
+
+Each time, the window shows when every story would start and end, which due dates move with it, and what would be late. Nothing changes until you press **Save the new order**. Finished work stays, and so do steps that have their own dates, such as a weekly review.
+
 ### When due dates no longer fit
 
 After a change of hours the sessions are laid out again at once. Due dates stay, because the app cannot know which of them are real deadlines. If some no longer fit, one notice says how many and by how much. Press **Replan** there, or **Replan due dates** in **Planner → Rules** at any time. The window works out each way before you choose:
@@ -204,6 +215,8 @@ After a change of hours the sessions are laid out again at once. Due dates stay,
 | **Keep the dates, a little more every day** | The least that is enough, until the last date that is missed. For this plan only |
 
 A way that would not be enough is not offered. If you have more time than before, tick **Also bring dates closer that have more than a week to spare**. For a single late item there is also **Do it first**.
+
+Dates that you untick are remembered as real deadlines. If you do not want to be asked each time, tick **From now on, move them by itself each morning when needed**. A notice then says what moved, and **Put them back** undoes it. Real deadlines stay, and you still get a warning about them.
 
 ### How it adapts
 
@@ -265,7 +278,9 @@ For something you want to do less, or not at all. Add it in **Routines → Habit
 - **The big number** is the time since the last one. Your best time is next to it.
 - **What led to it** is optional. Pick a reason or type your own.
 - **The picture** shows the last 12 weeks, day by day. Next to it: how often in the last 30 days, and in the 30 days before.
-- **Usual time and reason** appear after 4 entries within 90 days, if there is a pattern. Shortly before that time, Today says so.
+- **I resisted** counts the times you did not give in. It does not touch the days since the last time.
+- **At most** sets a limit instead of zero, for example 2 times a week. The big number then shows how much of it is used, and turns orange above it.
+- **Usual time and reason** appear after 4 entries within 90 days, if there is a pattern. Shortly before that time, Today says so, and so does a notification if you switched them on and the app is open.
 - **In the calendar**, the month shows the days, and the line at the top counts them. To keep a habit out of sight, untick **Show it on Today and in the calendar**.
 - **Forgot one, or pressed by mistake?** Choose another day and time in the window, or open **Every time** to change or remove an entry.
 
@@ -311,6 +326,21 @@ Every change is saved at once, in the browser of the device you are using. There
 | Plan files on a computer | **Settings → Save plans as files → Choose folder** | Whoever can open the folder |
 | Private GitHub repository | Sync, below | Only someone with your passcode |
 | A single export | **Settings → Export this plan (.json)** | Whoever has the file |
+
+### Going back to an earlier version
+
+**Settings → Earlier versions of this plan** protects you from decisions that turn out wrong. The app keeps the plan by itself:
+
+- at the start of each day you open it, and
+- before each big change: a new order, replanning, deleting a story, importing into the plan, or going back itself.
+
+When you are happy with the plan, give it a name and press **Save this version**. Such a version stays until you delete it. Of the others, the last 30 of each kind are kept.
+
+**Look** says what would come back and what would go. **Go back to this version** brings its tasks, their order and their dates. Your events and finished sessions stay, and the plan you leave is kept too. The settings, such as your hours, change only if you tick **Also bring back the settings of that time, in all plans**.
+
+A deleted plan is listed under **Deleted plans** in the list of plans, on the device where it was open before.
+
+These versions are on this device only, and are gone if you clear the browser's data. With sync through GitHub, **Every save on GitHub** in the same window has older saves from all devices. A plan file or an export is a copy outside the browser.
 
 ### Plan files
 
@@ -398,7 +428,9 @@ If it does not connect: check that the database was created (not just the projec
 
 **The schedule does not change when I change something.** Switch on **Update the schedule as soon as something changes** in **Planner → Rules**. Plans from very old versions start without it and show a button instead.
 
-**I changed something by mistake.** Use **Undo**. Later: **Settings → Earlier versions of this plan**, if you sync through GitHub, or import a plan file.
+**I changed something by mistake.** Use **Undo**. Later: **Settings → Earlier versions of this plan**. See [Going back to an earlier version](#going-back-to-an-earlier-version).
+
+**Can I replace one course with another?** Yes, without losing the first one. See [Changing the order of big goals](#changing-the-order-of-big-goals).
 
 **How do I add a new course to a plan I follow?** As a new story in the same plan, or with **Add many at once**. Its place in the order decides when it starts. What is finished stays finished.
 

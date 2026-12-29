@@ -1,6 +1,6 @@
 # Data format
 
-Every field of a plan, and every place where the app stores something. Format **version 9**.
+Every field of a plan, and every place where the app stores something. Format **version 10**.
 
 `tests/docs.test.js` compares the tables below with the real objects, so a field that is added or removed without changing this page fails the tests.
 
@@ -70,6 +70,7 @@ One object per plan. An exported file and a plan file in the save folder hold ex
 | `days` | | Changes for one day: `{ "2027-01-07": day hours + extra }`. Entries older than 60 days are dropped |
 | `prayer` | | Place, method and lengths |
 | `learn` | true | Adapt to the user |
+| `autoDates` | false | Move due dates that no longer fit by itself, once a morning. Never a real deadline |
 | `boost` | | Extra time to meet a due date: `{ until, mins }` per day |
 | `hushed` | | Suggestions answered with "Not now", and weekly notices that were read: `{ key: until date }` |
 | `routines` | | Things that repeat |
@@ -141,7 +142,8 @@ The expected dates are the table `YEARS` in `days.js`, for the Islamic years 144
 | `instead` | What to do instead, or empty |
 | `from`, `t` | The last time before counting began: date and minute of the day |
 | `show` | Shown on Today and in the calendar |
-| `log` | `{ id: { date, t, why, mt, off } }`, one entry for each time. `off`: removed; forgotten after 400 days. Real entries are never dropped |
+| `limit`, `per` | At most so many times a `day` or `week`; 0 is no limit |
+| `log` | `{ id: { date, t, why, mt, off, won } }`, one entry for each time. `won`: the user resisted, so it does not count as a time it happened. `off`: removed; forgotten after 400 days. Real entries are never dropped |
 
 ### Busy time
 
@@ -160,6 +162,8 @@ The expected dates are the table `YEARS` in `days.js`, for the Islamic years 144
 | `priority` | `high`, `normal` or `low`; its steps take it over unless they set their own |
 | `due`, `from` | Due date and first day, or empty; also taken over by its steps |
 | `color` | 0–7. Every story starts with its own; 7 is grey, which only the user picks |
+| `firm` | The due date is a real deadline and never moves by itself |
+| `paused` | Set aside: its steps are kept but not planned |
 
 ## Task
 
@@ -172,6 +176,7 @@ The expected dates are the table `YEARS` in `days.js`, for the Islamic years 144
 | `min1x` | Estimated minutes |
 | `priority` | `high`, `normal` or `low` |
 | `due` | Due date, or empty |
+| `firm` | The due date is a real deadline |
 | `from` | Not before this date, or empty. Postponing sets it |
 | `storyId` | Its story, or empty |
 
@@ -235,6 +240,7 @@ While planning, a wish can also carry `grown`, the length together with another 
 | 7 | Periods with hours per weekday, single days, wishes, story colours |
 | 8 | `marks` and `apart`: settings, events and finished sessions are the same in all plans |
 | 9 | Habits to stop. Without a new number, an older app would have dropped them and synced the plan without them |
+| 10 | Stories set aside, real deadlines, due dates that move by themselves, limits and resisted urges |
 
 To change the format: raise `VERSION`, add a step to `MIGRATIONS`, extend `normalize()`, write a test with an old plan, and update this page. Then every device has to reload the app, because older versions refuse the new format.
 
@@ -255,7 +261,7 @@ To change the format: raise `VERSION`, add a step to `MIGRATIONS`, extend `norma
 
 The names `study_planner_…` are from the app's first name. Renaming them would lose settings.
 
-**Browser databases (IndexedDB):** `time-planner-files` holds the permission for the save folder. `time-planner-vault` holds the GitHub connection, with the key encrypted. Neither belongs in `localStorage`.
+**Browser databases (IndexedDB):** `time-planner-files` holds the permission for the save folder. `time-planner-vault` holds the GitHub connection, with the key encrypted. `time-planner-versions` holds the earlier versions: a short entry each in `info`, the complete plan as text in `plan`. Per plan, 30 from before big changes, 30 from the start of a day, and all that the user named. None of them belongs in `localStorage`.
 
 **Offline copy of the app:** the cache `time-planner`, filled by `sw.js`.
 

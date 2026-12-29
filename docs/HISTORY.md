@@ -145,4 +145,15 @@ The user wanted any new chat to be able to continue without explanations, and be
 - The skills are called after what they do: `change-planner-app` and `build-plan-file`. The browser checks beside the repository lost their numbers, and the save folder is no longer called "plans to import".
 - Every decision has a date.
 
+## 20. Big changes and a way back (29 December)
+
+The user wanted to replace one subject with another by dragging, better handling of habits and replanning, and protection from their own wrong decisions.
+
+- **Change order:** drag, arrows or a swap of two, stories set aside, real deadlines. A list that only moved entries would have done nothing, because due dates decide the order. So `order.js` deals out priorities and dates again, and 2,700 random plans checked that the wished order is the order of the work.
+- A random plan found one mistake on the way: a story without a date was overtaken by one with a date that came up behind it. It has its own test.
+- **Earlier versions** worked only with sync before. Now the app keeps them itself, each day and before big changes, and says what going back would do.
+- **Habits:** a limit instead of zero, resisted urges, the next goal, and a notification before the usual time.
+- **Replanning by itself:** due dates can follow the work each morning, if the user switches that on.
+- The format became version 10, checked with the published version side by side.
+
 What is going on now is in [STATUS](STATUS.md).

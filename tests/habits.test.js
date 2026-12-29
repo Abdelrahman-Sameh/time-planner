@@ -67,10 +67,10 @@ test("habits: own reasons come first", () => {
 test("habits: data is checked when it comes in, and version 8 plans get an empty list", () => {
   const p = plan("a", [{ id: "h", title: " ", from: "nonsense", t: 9999, log: { a: { date: "2027-13-01", t: 5 }, b: { date: MON, t: -5, why: 7, mt: "x" }, c: null } }, { id: "h", title: "Second" }, null]);
   const [h, second] = p.rules.habits;
-  assert.deepEqual([h.title, h.from, h.t, Object.keys(h.log), h.log.b], ["Untitled", MON, 1439, ["b"], { date: MON, t: 0, why: "7", mt: 0, off: false }]);
+  assert.deepEqual([h.title, h.from, h.t, Object.keys(h.log), h.log.b], ["Untitled", MON, 1439, ["b"], { date: MON, t: 0, why: "7", mt: 0, off: false, won: false }]);
   assert.ok(second.id && second.id !== "h");
   const old = S.emptyState(MON); old.version = 8; delete old.rules.habits;
-  assert.deepEqual([S.normalize(old, MON).rules.habits, S.normalize(old, MON).version], [[], 9]);
+  assert.deepEqual([S.normalize(old, MON).rules.habits, S.normalize(old, MON).version], [[], 10]);
   assert.equal(S.isBlank(p), false, "a plan with only a habit is not thrown away");
 });
 
@@ -139,4 +139,28 @@ test("shared: Undo brings back an entry that was removed or changed", () => {
   C.takeBack(before, a, 300);
   C.align([before, b]);
   assert.equal(seen(b), day(-3) + " 1 x," + day(-2) + " 1 y");
+});
+
+test("habits: a resisted urge is counted apart, and never as a time it happened", () => {
+  const h = habit(-10, [[-5, 600, ""]]);
+  h.log.w = { date: day(-1), t: 700, why: "", mt: 2, off: false, won: true };
+  const s = S.newHabit(h);
+  assert.deepEqual([H.times(s).length, H.wins(s).map((x) => x.id), H.on(s, day(-1)), H.stats(s, MON, 600).mins], [1, ["w"], 0, 5 * 1440]);
+  s.log.w.off = true;
+  assert.equal(H.wins(s).length, 0);
+});
+
+test("habits: a limit counts today or this week, and how often it was kept", () => {
+  const h = habit(-20, [[-3, 1, ""], [-3, 2, ""], [-3, 3, ""], [0, 5, ""], [0, 6, ""]], { limit: 2, per: "day" });
+  assert.deepEqual(H.budget(h, MON, 0), { used: 2, limit: 2, per: "day", over: false });
+  assert.deepEqual(H.kept(h, MON, 0), { good: 19, of: 20 });
+  const w = S.newHabit({ ...h, per: "week" }); // weeks from Sunday: MON is day 2
+  assert.deepEqual(H.budget(w, MON, 0), { used: 2, limit: 2, per: "week", over: false });
+  assert.deepEqual(H.kept(w, MON, 0), { good: 1, of: 2 });
+  assert.equal(H.budget(habit(-20, []), MON, 0), null);
+});
+
+test("habits: the next goal is a round number of days", () => {
+  assert.deepEqual([0, 1440, 6 * 1440, 200 * 1440, 365 * 1440, 800 * 1440].map((m) => H.goal(m).days), [1, 3, 7, 365, 730, 1095]);
+  assert.equal(H.goal(6 * 1440).left, 1440);
 });

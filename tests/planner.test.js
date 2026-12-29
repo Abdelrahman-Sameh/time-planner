@@ -269,7 +269,7 @@ test("older plans: fixed prayer blocks become calculated times and the schedule 
   old.rules.auto = false;
   old.rules.blocks = [{ id: "1", name: "Asr", start: "14:50", dur: 30, days: [] }, { id: "2", name: "Gym", start: "18:00", dur: 60, days: [] }];
   const s = S.normalize(old, MON);
-  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [9, ["Gym"], true, 30, true, true]);
+  assert.deepEqual([s.version, s.rules.blocks.map((b) => b.name), s.rules.prayer.on, s.rules.prayer.times.asr.dur, s.rules.auto, s.dirty], [10, ["Gym"], true, 30, true, true]);
   const bad = S.normalize({ ...stateWith({}), rules: { ...rules(), prayer: { lat: "x", method: "nope", times: { fajr: { dur: 0, shift: 999 } } } } }, MON).rules.prayer;
   assert.deepEqual([bad.on, bad.lat, bad.times.fajr.dur, bad.times.fajr.shift], [true, P.defaults().lat, 5, 120]);
 });
@@ -611,7 +611,7 @@ test("version 6 plans: split-up entries become one period each, with the same ho
     x("Eid al-Fitr (expected)", "2027-03-09", "2027-03-12", [], "09:00", "17:00", 0, true), x("Exam week", "2027-04-01", "2027-04-07", [0, 1], "18:00", "20:00", 60)];
   const was = (iso) => { const e = old.rules.exceptions.find((v) => iso >= v.from && iso <= v.to && (!v.days.length || v.days.includes(E.isoWeekday(iso)))) || old.rules.week[E.isoWeekday(iso)]; return e.off ? "off" : [e.start, e.end, e.budget].join(); };
   const s = S.normalize(old, MON), r = s.rules;
-  assert.equal(s.version, 9);
+  assert.equal(s.version, 10);
   assert.deepEqual(r.periods.map((p) => [p.name, p.kind, p.hours]), [["Annual leave", "leave", "own"], ["Ramadan", "ramadan", "own"], ["Eid al-Fitr", "fitr", "off"], ["Exam week", "event", "own"], ["Arafah and Eid al-Adha", "adha", "off"]]);
   for (let d = MON, i = 0; i < 125; i++, d = E.addDays(d, 1)) { const p = E.dayPlan(d, r); assert.equal(p.on ? [E.fmtTime(p.start), E.fmtTime(p.end), p.budget].join() : "off", was(d), d); }
   assert.deepEqual([E.dayPlan("2027-01-05", r).label, E.dayPlan("2027-01-06", r).label], ["Extra time", "Day off"]);
@@ -698,7 +698,7 @@ test("version 5 plans gain routines without losing anything, and bad routines ar
   const old = { ...S.emptyState(MON), version: 5, queue: [S.newTask({ title: "x", min1x: 60 })] };
   delete old.history; delete old.rules.routines; delete old.rules.learn;
   const n = S.normalize(old, MON);
-  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [9, 1, [], true, {}]);
+  assert.deepEqual([n.version, n.queue.length, n.rules.routines, n.rules.learn, n.history], [10, 1, [], true, {}]);
   n.rules.routines = [{ id: "a", repeat: "junk", dur: "x", when: "noon", log: { bad: 1, [MON]: { v: 5 } } }, { id: "a" }];
   const f = S.normalize(n, MON).rules.routines;
   assert.deepEqual([f[0].repeat, f[0].dur, f[0].when, f[0].log[MON].v], ["days", 30, "any", 1]);
@@ -951,7 +951,7 @@ test("v1 plans migrate with progress, rules and manual sprints", () => {
 
 test("version 2 plans migrate and keep their settings", () => {
   const n = S.normalize({ version: 2, planId: "k", rev: 4, rules: { name: "Mine" }, queue: [{ id: "a", title: "A", min1x: 60 }], schedule: [] }, MON);
-  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [9, "k", 4, "Mine", true, "task", ""]);
+  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [10, "k", 4, "Mine", true, "task", ""]);
 });
 
 const ctx = (over) => ({ rules: S.defaultRules(MON), today: MON, ...over });

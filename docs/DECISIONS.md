@@ -6,6 +6,13 @@ The date is the day a decision was first written down.
 
 | Since | Decision | Why |
 |---|---|---|
+| 2026-12-29 | A new order of the stories moves their due dates too | Due dates decide what comes first. If they stayed, dragging would change nothing or make everything late. Each story keeps the days it had to spare. |
+| 2026-12-29 | A big change is tried in a window before it is saved | The user sees new dates and what would be late, and cannot damage the plan while trying. |
+| 2026-12-29 | "Set aside" instead of deleting | Replacing one course with another is often not final. The steps and finished work stay. |
+| 2026-12-29 | Due dates move by themselves only when switched on, and never real deadlines | The app cannot know which dates are real. Whoever has none can stop answering the same question. |
+| 2026-12-29 | Earlier versions lie on the device, in a database of their own | They work without sync and at once. Plans are too large for `localStorage`, and every synced copy would make sync slower. GitHub keeps its own history. |
+| 2026-12-29 | Going back keeps events, finished sessions and, unless asked, the settings | They are facts, or belong to all plans. A wrong decision about the order must not cost what was done since. |
+| 2026-12-29 | A resisted urge is a quiet count, without points or streaks of its own | It should encourage. A second score would invite pressing the button for its own sake. |
 | 2026-12-29 | `CLAUDE.md` holds rules, not descriptions | It is loaded into every chat, so it has to stay short. Descriptions are read only when a task needs them. |
 | 2026-12-29 | One status page that is rewritten | A log grows until nobody reads it. A new chat needs one page with what is going on and what is next. |
 | 2026-12-26 | Static app, no build step, no server | Free to host on GitHub Pages, works offline, nothing to maintain. An unused Python backend was removed for this reason. |

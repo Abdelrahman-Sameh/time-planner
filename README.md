@@ -25,7 +25,9 @@ Turns a list of tasks into a day-by-day schedule that fits the hours you actuall
 - **Several plans:** keep old, current and future plans side by side, each with its own tasks and schedule. Settings, events and finished sessions are the same in all of them.
 - **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Routines:** things that repeat daily, weekly, monthly or yearly, at a time, after a prayer, or as a checklist, with their history.
-- **Habits to stop:** the days since the last time, your best, how often, and when and why it usually happens.
+- **Big changes made easy:** drag your goals into another order, swap two, or set one aside. You see the new dates before you save.
+- **A way back:** the app keeps earlier versions of each plan by itself, and you can name a good one.
+- **Habits to stop:** the days since the last time, your best, limits, urges you resisted, and when and why it usually happens.
 - **Adapts by itself:** unfinished work moves on after its day, sessions get the time they really take, and weekdays that never work out get lighter.
 - **Day, week, month and list views.** In the day and week calendar, drag a session to move it, drag its lower edge to change its length, tap to edit. The rest flows around it, and putting it back gives you the plan from before.
 - **Weekly review:** what got done, compared with the plan and with the week before.

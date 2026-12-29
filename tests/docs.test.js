@@ -6,7 +6,7 @@ global.window = {};
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 const MODULES = fs.readdirSync(path.join(ROOT, "frontend")).filter((f) => f.endsWith(".js"));
-const PURE = ["prayer", "days", "sky", "routines", "habits", "scheduler", "store", "shared", "adapt", "review", "library", "autosave", "vault", "importer", "calendar"];
+const PURE = ["prayer", "days", "sky", "routines", "habits", "scheduler", "store", "shared", "adapt", "order", "versions", "review", "library", "autosave", "vault", "importer", "calendar"];
 const loaded = Object.fromEntries(PURE.map((f) => {
   const before = Object.keys(window);
   require("../frontend/" + f + ".js");
@@ -112,7 +112,7 @@ test("docs: buttons and sections are named as in the app", () => {
 });
 
 test("docs: the tests named in the requirements exist", () => {
-  const all = ["planner", "shared", "habits", "review", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
+  const all = ["planner", "shared", "habits", "order", "review", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
   for (const line of read("docs/REQUIREMENTS.md").split("\n").filter((l) => /^\| (?!Requirement|-)/.test(l) && !l.startsWith("|---"))) {
     for (const [, name] of line.split("|")[3].matchAll(/`([^`]+)`/g)) assert.ok(all.includes('test("' + name), name);
   }

@@ -32,6 +32,7 @@
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.500l6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M5 8.500h14M5 15.500h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
   <symbol id="k-task" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM13.500 7.500l3 3"/></symbol>
   <symbol id="k-video" viewBox="0 0 24 24"><path d="M8 5.500v13L18.500 12z"/></symbol>
@@ -150,7 +151,7 @@
     </div>
     <div class="card">
       <div class="card-head"><h2>Habits to stop</h2><button class="btn btn-sm btn-primary" data-action="newHabit">New habit</button></div>
-      <p class="muted">Something you want to do less, or not at all. Press <strong>It happened</strong> each time, and the app counts the days since then. After a few times it also shows when and why it usually happens.</p>
+      <p class="muted">Something you want to do less, or not at all. Press <strong>It happened</strong> each time, and the app counts the days since then. Press <strong>I resisted</strong> when the urge came and you did not give in. After a few times it also shows when and why it usually happens.</p>
       <div id="habitEditor"></div>
     </div>
   </section>
@@ -165,7 +166,7 @@
     </div>
     <div class="part" id="part-tasks">
     <div class="card">
-      <div class="card-head"><h2>Stories</h2><button class="btn btn-sm btn-primary" data-action="newStory">New story</button></div>
+      <div class="card-head"><h2>Stories</h2><div class="row"><button class="btn btn-sm" id="orderBtn" data-action="openOrder">Change order</button><button class="btn btn-sm btn-primary" data-action="newStory">New story</button></div></div>
       <p class="muted">A big goal, such as a project, a course or an exam, split into steps. The steps are scheduled in order, and long steps become several sessions.</p>
       <div id="storyEditor"></div>
     </div>
@@ -281,6 +282,11 @@
       </div>
     </div>
     <div class="card">
+      <h2>Go back</h2>
+      <p class="muted">The app keeps this plan as it was each morning and before every big change. Save a version yourself when you are happy with it, and it stays until you delete it.</p>
+      <div class="row"><button class="btn btn-primary" data-action="versions">Earlier versions of this plan</button></div>
+    </div>
+    <div class="card">
       <h2>Save plans as files</h2>
       <p class="muted">Pick a folder on your computer, and every plan is kept there as its own JSON file, updated as you go. Progress from your phone is included once it has synced.</p>
       <div class="row">
@@ -324,7 +330,6 @@
       <div id="syncTools" hidden>
         <div class="row" id="vaultTools" hidden>
           <button class="btn" data-action="setupCode">Setup code for another device</button>
-          <button class="btn" data-action="versions">Earlier versions of this plan</button>
         </div>
         <label class="field" id="setupCodeBox" hidden><span>Paste this on the other device in Settings, under Sync between devices, Setup code. Then type your passcode there. Do not share it.</span><textarea id="setupCode" class="mono" readonly></textarea></label>
         <div class="row">
@@ -441,6 +446,7 @@
       <label class="field"><span id="habitFromLabel"></span><input type="date" id="habitFrom" required /></label>
       <label class="field"><span>Time</span><input type="time" id="habitTime" required /></label>
     </div>
+    <div class="row habit-limit"><span>At most</span> <input type="number" id="habitLimit" class="w-dur" min="0" max="99" aria-label="At most, times" /> <span>times a</span> <select id="habitPer" aria-label="Counted per"><option value="day">day</option><option value="week">week</option></select> <span class="muted">0 means: stop completely</span></div>
     <label class="check"><input type="checkbox" id="habitShow" /> Show it on Today and in the calendar</label>
     <div class="row dialog-actions">
       <button class="btn btn-primary" value="save">Save habit</button>
@@ -471,6 +477,7 @@
   <p class="muted">Settings, events and finished sessions are the same in all plans. Tasks, their order and sessions you moved belong to one plan. Plans don't avoid each other's sessions, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
   <div id="planTools"></div>
   <div id="planList"></div>
+  <details id="deletedPlans" hidden><summary>Deleted plans</summary><div id="deletedList"></div></details>
   <form id="planForm">
     <div class="row"><input type="text" id="planName" class="grow" aria-label="New plan name" placeholder="New plan name" required /><button class="btn btn-primary">Create</button></div>
     <label class="check"><input type="checkbox" id="planApart" /> Keep its settings, events and finished sessions separate</label>
@@ -481,14 +488,29 @@
   </div>
 </dialog>
 
+<dialog id="orderDialog">
+  <h2 tabindex="-1" autofocus>Change the order</h2>
+  <p class="muted">Drag a story by its handle or use the arrows. Due dates follow the work. Nothing changes until you save.</p>
+  <div class="row order-swap" id="orderSwap"><span>Swap</span> <select id="swapA" aria-label="First story"></select> <span>with</span> <select id="swapB" aria-label="Second story"></select> <button class="btn btn-sm" data-action="orderSwap">Swap</button></div>
+  <div id="orderList"></div>
+  <div class="order-foot">
+  <div id="orderResult" class="order-result" role="status"></div>
+  <div class="row dialog-actions">
+    <button class="btn btn-primary" id="orderSave" data-action="orderSave">Save the new order</button>
+    <button class="btn" data-action="orderReset">Start again</button>
+    <button class="btn" data-action="orderClose">Cancel</button>
+  </div>
+  </div>
+</dialog>
+
 <dialog id="versionsDialog">
-  <form method="dialog">
-    <h2>Earlier versions</h2>
-    <p class="muted">Restoring brings back the tasks of that version. Your events and finished sessions stay, and you can undo it.</p>
-    <label class="check"><input type="checkbox" id="versionSettings" /> Also bring back the settings of that time, in all plans</label>
-    <div id="versionList"></div>
-    <div class="row dialog-actions"><button class="btn">Close</button></div>
-  </form>
+  <h2 tabindex="-1" autofocus>Earlier versions</h2>
+  <p class="muted">Going back brings the tasks, their order and their dates of that version. Your events and finished sessions stay. The plan as it is now is kept too, so you can always return.</p>
+  <form id="versionForm" class="row"><input type="text" id="versionName" class="grow" aria-label="Name for this version" placeholder="Name, e.g. Good plan" autocomplete="off" /><button class="btn btn-primary">Save this version</button></form>
+  <div id="versionList"></div>
+  <details id="versionCloud" hidden><summary>Every save on GitHub</summary><div id="cloudList"></div></details>
+  <label class="check"><input type="checkbox" id="versionSettings" /> Also bring back the settings of that time, in all plans</label>
+  <div class="row dialog-actions"><button class="btn" data-action="versionsClose">Close</button></div>
 </dialog>
 
 <dialog id="importPlanDialog">
@@ -514,6 +536,7 @@
       <label class="field"><span>Start from (optional)</span><input type="date" id="storyFrom" /></label>
       <label class="field"><span>Due (optional)</span><input type="date" id="storyDue" /></label>
     </div>
+    <label class="check"><input type="checkbox" id="storyFirm" /> The due date is a real deadline. Never move it</label>
     <label class="field"><span>Description (optional)</span><textarea id="storyNote" class="short"></textarea></label>
     <label class="field"><span id="stepsLabel"></span>
       <textarea id="storySteps" placeholder="Choose a design 2h&#10;Write the pages 6h&#10;Build:&#10;Home page 4h&#10;Contact form 90m"></textarea></label>
@@ -558,6 +581,8 @@
 <script src="frontend/store.js"></script>
 <script src="frontend/shared.js"></script>
 <script src="frontend/adapt.js"></script>
+<script src="frontend/order.js"></script>
+<script src="frontend/versions.js"></script>
 <script src="frontend/review.js"></script>
 <script src="frontend/library.js"></script>
 <script src="frontend/autosave.js"></script>
