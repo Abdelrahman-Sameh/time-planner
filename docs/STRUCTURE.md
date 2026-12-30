@@ -31,7 +31,7 @@ PROJECT FOLDER                    private, backed up to a private repository
     ├── index.html                all screens, dialogs and symbols
     ├── sw.js                     offline copy: network first, then cache
     ├── manifest.webmanifest      name and icon when installed
-    ├── icon.svg, icon-180.png    icons; the PNG is for the iPhone
+    ├── icon.svg, icon-180.png, icon-512.png    icons; 180 is for the iPhone, 512 for Android and installing on a computer
     ├── frontend/                 the app's code, look and font
     ├── tests/                    tests for `node --test`
     ├── docs/                     this documentation; `images/` holds the pictures of the guide
