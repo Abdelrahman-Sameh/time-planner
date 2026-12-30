@@ -24,7 +24,7 @@ You say **what** has to be done and **when you are free**. The app decides which
 |---|---|
 | Task | Something to do, with a length, such as "Write report, 1h 30m" |
 | Session | The time in your day when you work on a task. A long task has several |
-| Story | A big goal, such as a course or a project. Its steps are tasks |
+| Goal | Something big, such as a course or a project. Its steps are tasks |
 | Category | A label for tasks, such as "Work", with a colour |
 | Event | An appointment. It has a fixed time, and work is planned around it |
 | Routine | Something that comes back, such as exercise every day |
@@ -35,14 +35,14 @@ You say **what** has to be done and **when you are free**. The app decides which
 ## First steps
 
 1. **Open the app.** On a phone, use "Add to Home Screen" and open it from there. It needs no account.
-2. **Set your hours** in **Planner → Days and times**: when you are free on each weekday, and how much of that to fill. Start with less than you think you can do.
-3. **Set your city** under **Planner → Days and times → Prayer times**.
-4. **Add what you want to do.** Type a few tasks on **Today**, create a story for a big goal, or import a course folder ([Tasks and goals](#tasks-and-goals)).
-5. **Look at the result** in **Schedule**. The date of the last session is on **Today**, under "The whole plan".
+2. **Set your hours** in **Settings → Free hours**: when you are free on each weekday, and how much of that to fill. Start with less than you think you can do.
+3. **Set your city** under **Settings → Prayer times**.
+4. **Add what you want to do.** Press **Add** and type a few tasks, make a goal with steps, or import a course folder ([Tasks and goals](#tasks-and-goals)).
+5. **Look at the result** in **Calendar**. The date of the last session is on **Today**, under "The whole plan".
 6. **Using two devices?** Set up [sync](#saving-backup-and-sync) once.
-7. **On a computer,** pick a folder under **Settings → Save plans as files**. Then every plan also exists as a file.
+7. **On a computer,** pick a folder under **Settings → Files, export and print**. Then every plan also exists as a file.
 
-To see a full example first, load [`examples/study-plan.json`](../examples/study-plan.json) with **Settings → Import a plan or backup** and choose to add it as a new plan.
+To see a full example first, load [`examples/study-plan.json`](../examples/study-plan.json) with **Settings → Files, export and print → Import a plan or backup** and choose to add it as a new plan.
 
 ## Every day, week and month
 
@@ -55,29 +55,31 @@ To see a full example first, load [`examples/study-plan.json`](../examples/study
 | A habit you want to stop happens | **It happened** | The days are counted, and a pattern shows |
 | You forgot to tick something | Answer **How did it go?** on Today | Without an answer the work gets a new time after an hour. Nothing is lost |
 | Start of the week | Read the notice about last week, press **See the week** | See what helped, and adjust |
-| Now and then | Read the **Suggestions** on Today | They only change something if you agree |
+| Now and then | Read the **Suggestion** on Today | It only changes something if you agree |
 | Once a month | Compare a prayer time with your mosque. Look at the date of your plan files or your last sync | Small errors stay small |
-| Before a holiday or a busy time | Enter it under **Special times of the year** | The plan stays true |
+| Before a holiday or a busy time | Enter it under **Settings → Holidays and leave** | The plan stays true |
 
 **If you fall behind:** do nothing special. Missed work moves on by itself. If due dates no longer fit, one notice says so, and **Replan** shows your choices.
 
 ## The screens
 
+There are five: **Today**, **Calendar**, **Tasks**, **Routines** and **Settings**. On a computer they stand at the side, on a phone at the bottom.
+
 ### Today
 
-![Today: a card with the next session and the day under the sky, the list of the day and the box for adding tasks](images/today.png)
+![Today: a card with the next session and the day under the sky, the list of the day and the numbers of the plan](images/today.png)
 
 - **The week on top:** the bars show how full each day is. Tap a day to see it.
 - **The large line:** what is on now or next, with the buttons for that moment.
 - **The day card:** what to do now or next. Below it is the whole day: the real sky of that date in your city with the prayers over it, and your sessions by name under it. Tap one to open it. Narrow ones show only their colour.
 - **The list:** sessions, routines, prayers and busy times in order. Tick on the right, tap a title to change it. Below are the routines without a time and your habits to stop.
-- **On the right, on a phone below:** the box for adding tasks, late changes, suggestions, the goal you are working on, the whole plan in numbers, and notes.
-
-On a phone, **+** opens the box for adding.
+- **On the right, on a phone below:** the goal you are working on, the whole plan in numbers, and notes. If the app has a suggestion, there is one at a time.
+- **Change today:** for everything that goes differently ([below](#when-the-day-goes-differently)).
+- Prayers and busy times that are over fold into one line, **Earlier**.
 
 <img src="images/phone.png" alt="Today on a phone" width="260">
 
-### Schedule
+### Calendar
 
 ![The week in the calendar, with sessions, prayers and a routine](images/week.png)
 
@@ -88,37 +90,38 @@ On a phone, **+** opens the box for adding.
 | List | Everything in order, with a search and a filter |
 | Review | How a week went: see [Looking back on a week](#looking-back-on-a-week) |
 
-### Routines tab
+### Routines screen
 
 Your routines, and below them your [habits to stop](#habits-to-stop).
 
-### Planner
+### Tasks
 
-What the plan is made of, in three parts:
-
-| Part | Sections |
-|---|---|
-| Tasks | Stories, Single tasks, Add many at once, Categories |
-| Days and times | Your next two weeks, Your usual week, Special times of the year, Prayer times, Busy times |
-| Rules | Adapting to you, This plan, Planning rules |
-
-The planning rules are the breaks, the shortest and longest session, your general pace, the length of tasks without one, and whether to do one task after another or share the time between categories.
+Your goals with their steps, and tasks that belong to no goal. Open a goal to change its steps. **Change order** decides what comes first.
 
 ### Settings
 
-| Section | What it does |
+The first page shows what is set now. Every line opens a page of its own, and **Settings** at the top leads back.
+
+| Group | Pages |
 |---|---|
-| Colours | Light, dark, like your device, or dark after sunset |
-| Calendar and backup | Export to another calendar, reminders, export and import a plan, print |
-| Save plans as files | Keeps every plan as a file in a folder on your computer |
-| Sync between devices | Keeps your computer and phone the same |
-| Help | Leads to this guide |
+| Your time | Free hours, Prayer times, Busy times, Holidays and leave |
+| How the plan works | Sessions and breaks, Adjusting by itself, Categories |
+| Plans and safety | Recent changes, All plans, This plan, Sync between devices, Files, export and print |
+| This device | Appearance and notifications, and this guide |
+
+### On every screen
+
+- **Add** makes a task, a goal, an event, a routine, a habit to stop, or many tasks at once. The message says when a new task is planned.
+- **Search** finds goals, tasks, events, routines and settings, and opens them.
+- **Back**, in the browser or on the phone, returns to the screen before, at the same place.
+- **The name of the plan** opens the list of plans. The point beside it shows whether everything is synced.
+- On a computer, **N** adds something, and **/** or Ctrl+K searches.
 
 ## Tasks and goals
 
 ### Adding a task
 
-Type on **Today**. Only the name is needed:
+Press **Add**, on any screen. Only the name is needed:
 
 ```text
 Write report 1h 30m #work !high due:thursday from:tomorrow
@@ -135,11 +138,11 @@ Clean Code 464 pages #books
 | A link | Paste it |
 | Repetition | `every day at 17:30` makes it a [routine](#routines) |
 
-High priority goes first, then the earliest due date, then the order in **Planner**.
+High priority goes first, then the earliest due date, then the order in **Tasks**.
 
 ### Splitting a big goal
 
-In **Planner → New story**, enter the goal, an optional due date, and one step per line:
+Press **Add**, then **Goal**. Enter the goal, an optional due date, and one step per line:
 
 ```text
 Choose a design 2h
@@ -148,11 +151,11 @@ Home page 4h
 Contact form 90m
 ```
 
-If you only know the total, let the app split it, for example 40h into 8 equal steps. An existing task becomes a story with **More → Split into steps**; finished work is kept. Steps follow each other in order and take the category, dates and priority of the story. Sessions are kept short automatically (90 minutes by default), so a step can be long.
+If you only know the total, let the app split it, for example 40h into 8 equal steps. An existing task becomes a goal with **More → Split into steps**; finished work is kept. Steps follow each other in order and take the category, dates and priority of the goal. Sessions are kept short automatically (90 minutes by default), so a step can be long.
 
 ### Adding many tasks at once
 
-Use **Planner → Add many at once**. Files are only measured on your device, never uploaded, and you can check everything before it is added.
+Press **Add**, then **Many at once**. Files are only measured on your device, never uploaded, and you can check everything before it is added.
 
 - **Folders and files:** the top folder becomes the category. Video and audio lengths are read automatically, and PDFs count pages × minutes per page. Lengths that cannot be read (for example some `.mkv` and compressed PDF files) are highlighted for you to correct.
 - **Pasted list:** one task per line. `Heading:` or `# Heading` sets the category, and `12:34` means minutes:seconds.
@@ -160,11 +163,11 @@ Use **Planner → Add many at once**. Files are only measured on your device, ne
 
 ### Colours
 
-Each story has its own colour on every screen; change it in the story. Categories colour routines and single tasks. Grey is an event, orange is now, green is done. Add, rename, colour or delete categories in **Planner → Categories**.
+Each goal has its own colour on every screen; change it in the goal. Categories colour routines and single tasks. Grey is an event, orange is now, green is done. Add, rename, colour or delete categories in **Settings → Categories**.
 
-Light and dark are in **Settings → Colours**. On the iPhone, the strip behind the clock stays dark in both, because iOS writes the clock in white. **Print** always uses the light colours.
+Light and dark are in **Settings → Appearance and notifications**. On an iPhone, the strip behind the clock stays dark in both, because iOS writes the clock in white. **Print** always uses the light colours.
 
-To start from nothing, use **Clear tasks and schedule** in **Planner → Rules**.
+To start from nothing, use **Clear tasks and goals** in **Settings → This plan**.
 
 ## Changing the plan
 
@@ -177,7 +180,7 @@ Tap it and change its time, or drag it in the day or week view. Before you save,
 - **It stays where you put it**, and the work after it on that day follows. Moving your first session from 9:00 to 13:00 starts the whole day at 13:00. If you move it to another day, the next work fills the gap.
 - **Put it back, and the plan is exactly as it was.** Nothing stays cut in two or marked.
 - **Prayers, appointments and finished sessions come first.** A session that meets one stops there, and the rest follows after it.
-- **Keep it here** and **Let the planner decide**, in the same window, fix a session or give it back. In **Schedule**, one button gives back every session you placed.
+- **Keep it here** and **Let the planner decide**, in the same window, fix a session or give it back. In **Calendar**, one button gives back every session you placed.
 - **If you miss a session you moved**, the app offers to reschedule it like any other.
 
 ### When the day goes differently
@@ -191,12 +194,12 @@ Tap it and change its time, or drag it in the day or week view. Before you save,
 | Only a part of a session is finished | **Part of it** on Today or in the session: a quarter, half, most or all of it |
 | Not this session today | **Not today** |
 | Finished earlier | **Finished now** in the session, or **Done** on Today |
-| No work on one later day | Tap the day under "Your next two weeks", then **Take the day off** |
+| No work on one later day | Tap the day in **Settings → Free hours**, then **Take the day off** |
 | Missed something | Nothing. Or answer **How did it go?** with **Done**, **Part of it** or **Not done** |
 
 **Missed work looks after itself.** An hour after a session ended without a tick, its work gets a new time: today if there is room, otherwise on the next days. The question stays on Today for a week, in case you did the work after all.
 
-**If the days get too full,** the app notices. After three days in a row with less than 60% done it plans 20% less a day, and more again after three good days. The same works for a single weekday. You can switch this off under **Planner → Rules**.
+**If the days get too full,** the app notices. After three days in a row with less than 60% done it plans 20% less a day, and more again after three good days. The same works for a single weekday. You can switch this off under **Settings → Adjusting by itself**.
 
 ### Changing something without fear
 
@@ -208,18 +211,18 @@ Tap it and change its time, or drag it in the day or week view. Before you save,
 
 ### Changing the order of big goals
 
-For a big change, such as doing one course before another. Open **Planner → Change order** in the Stories section.
+For a big change, such as doing one course before another. Press **Change order** in **Tasks**.
 
-- **Drag** a story by its handle, or use the arrows. On a phone too.
-- **Swap** two stories: choose both at the top and press **Swap**. The work in between stays in its place.
-- **Set aside** takes a story out of the plan without deleting anything. To put one course in the place of another, move the new one there and set the old one aside. **Bring back** returns it with all its steps and finished work.
+- **Drag** a goal by its handle, or use the arrows. On a phone too.
+- **Swap** two goals: choose both at the top and press **Swap**. The work in between stays in its place.
+- **Set aside** takes a goal out of the plan without deleting anything. To put one course in the place of another, move the new one there and set the old one aside. **Bring back** returns it with all its steps and finished work.
 - **Real deadline** marks a due date that must not move, such as a booked exam.
 
-Each time, the window shows when every story would start and end, which due dates move with it, and what would be late. Nothing changes until you press **Save the new order**. Finished work stays, and so do steps that have their own dates, such as a weekly review.
+Each time, the window shows when every goal would start and end, which due dates move with it, and what would be late. Nothing changes until you press **Save the new order**. Finished work stays, and so do steps that have their own dates, such as a weekly review.
 
 ### When due dates no longer fit
 
-After a change of hours the sessions are laid out again at once. Due dates stay, because the app cannot know which of them are real deadlines. If some no longer fit, one notice says how many and by how much. Press **Replan** there, or **Replan due dates** in **Planner → Rules** at any time. The window works out each way before you choose:
+After a change of hours the sessions are laid out again at once. Due dates stay, because the app cannot know which of them are real deadlines. If some no longer fit, one notice says how many and by how much. Press **Replan** there, or **Due dates that no longer fit** in **Settings → Sessions and breaks** at any time. The window works out each way before you choose:
 
 | Way out | What it does |
 |---|---|
@@ -233,22 +236,22 @@ Dates that you untick are remembered as real deadlines. If you do not want to be
 
 ### How it adapts
 
-Switch this on or off in **Planner → Rules → Adapting to you**, which also lists everything it has learned.
+Switch this on or off in **Settings → Adjusting by itself**, which also lists everything it has learned.
 
-- **By itself:** work left open moves to the next free time after its day. After 5 finished sessions in a category, new sessions get the time that work really takes. After two weak days in a row on the same weekday (under 60% done), that weekday is planned 20% lighter, and it fills up again after two good ones.
-- **Only if you agree:** moving a routine to the time you really do it, shortening one you keep missing, and turning something you add again and again into a routine. These appear under **Suggestions** on Today.
+- **By itself:** work left open moves to the next free time after its day. After 5 finished sessions in a category, new sessions get the time that work really takes. After three weak days in a row (under 60% done), every day is planned 20% lighter. After two weak ones on the same weekday, that weekday is planned 20% lighter, and it fills up again after two good ones.
+- **Only if you agree:** moving a routine to the time you really do it, shortening one you keep missing, and turning something you add again and again into a routine. These appear as a **Suggestion** on Today.
 
 It uses simple counts of your own history, on your device. Prayer times and the hours you set are never changed. In a synced plan, it waits until it has the latest version from the cloud.
 
 ## Your days and times
 
-![Days and times: the next two weeks and the usual week](images/days.png)
+![Free hours: the next two weeks and the usual week](images/days.png)
 
-Everything is in **Planner → Days and times**:
+Everything is in **Settings**, under **Your time**:
 
-- **Your usual week:** one row for days with the same hours. Tap a day to move it to another row. An end before the start runs past midnight.
-- **Special times of the year:** one entry each, with days off, your usual hours, or other hours per weekday. Add your annual leave or any other event here. Ramadan and the Eids are always listed, with expected dates. After the sighting of the moon, correct the first day if it differs.
-- **One day only:** tap it under **Your next two weeks**.
+- **Free hours**, your usual week: one row for days with the same hours. Tap a day to move it to another row. An end before the start runs past midnight.
+- **Holidays and leave:** one entry each, with days off, your usual hours, or other hours per weekday. Add your annual leave or any other event here. Ramadan and the Eids are always listed, with expected dates. After the sighting of the moon, correct the first day if it differs.
+- **One day only:** tap it under **Your next two weeks** in **Free hours**.
 - **Busy times:** what repeats and is never free, such as meals or the way to work.
 
 A changed day wins over a special time, and a special time over the usual week. Of two special times that overlap, the shorter one counts, such as a trip during your leave.
@@ -267,7 +270,7 @@ There is no off switch in the app. If you do not need prayer times, export the p
 
 ### Routines
 
-Type them on **Today**, or use the **Routines** tab, which also has ready-made sets to start from:
+Type them after **Add**, or use the **Routines** screen, which also has ready-made sets to start from:
 
 ```text
 Exercise 30m every day at 17:30
@@ -286,7 +289,7 @@ Pay rent every month on 1
 
 ![A habit to stop: the days since the last time, a picture of 12 weeks, and the usual time and reason](images/habits.png)
 
-For something you want to do less, or not at all. Add it in **Routines → Habits to stop** with the last time it happened, and what you will do instead. Then press **It happened** each time, on Today or in the Routines tab.
+For something you want to do less, or not at all. Add it in **Routines → Habits to stop** with the last time it happened, and what you will do instead. Then press **It happened** each time, on Today or in Routines.
 
 - **The big number** is the time since the last one. Your best time is next to it.
 - **What led to it** is optional. Pick a reason or type your own.
@@ -303,7 +306,7 @@ Habits never move your sessions. Sync through GitHub encrypts them, but plan fil
 
 ![The weekly review: done and planned per day, finished steps, routines](images/review.png)
 
-**Schedule → Review** shows what you finished, day by day next to what was planned, by subject, your routines and your habits to stop. The arrows lead to other weeks.
+**Calendar → Review** shows what you finished, day by day next to what was planned, by subject, your routines and your habits to stop. The arrows lead to other weeks.
 
 - It is compared with the week before. While a week is still running, only the same days count, so that Monday is not compared with a whole week.
 - In the first three days of a new week, a notice on top sums up the last one. **See the week** opens it, **OK** closes the notice.
@@ -311,20 +314,20 @@ Habits never move your sessions. Sync through GitHub encrypts them, but plan fil
 
 ## Several plans
 
-Tap the plan name at the top to create, open, duplicate or delete plans. **Follow one at a time**, because plans do not avoid each other's sessions. To mix goals, put them into one plan as stories.
+Tap the plan name at the top to create, open, duplicate or delete plans. **Follow one at a time**, because plans do not avoid each other's sessions. To mix goals, put them into one plan as goals.
 
 What belongs to you is the same in every plan, now and in plans you add later:
 
 | The same in all plans | Belongs to one plan |
 |---|---|
-| Hours, special times, changed days, prayer times, busy times, planning rules | Tasks and stories, their order and dates |
+| Hours, special times, changed days, prayer times, busy times, planning rules | Tasks and goals, their order and dates |
 | Routines and habits, with their history | Sessions you moved or placed |
 | Events, also when you move or delete them | Notes, categories, name and start date |
 | Finished sessions of a step that is in both plans, with the same name | |
 
 When a change reaches another plan, that plan is laid out again at once, and the message says so, including a new finish date.
 
-- **Keep one plan separate:** switch off **Same settings, events and finished sessions as my other plans** in **Planner → Rules → This plan**. Switched on again, it takes over the common settings.
+- **Keep one plan separate:** switch off **Same settings, events and finished sessions as my other plans** in **Settings → This plan**. Switched on again, it takes over the common settings.
 - **Older plans** can have different settings. The app then asks once which plan's settings count for all, and changes nothing until you answer.
 - **Importing** asks whether to add the file as a new plan or replace the open one. If you already have that plan, it offers to update it. Your settings, events and finished sessions stay. To take the settings from the file, for example from a backup, choose that under **Settings, such as hours and prayers**.
 - **Cleaning up:** tick several plans and delete them together, or press **Select older copies**.
@@ -336,9 +339,9 @@ Every change is saved at once, in the browser of the device you are using. There
 | Copy | How | Can be read by |
 |---|---|---|
 | On the device | By itself | Whoever uses that browser |
-| Plan files on a computer | **Settings → Save plans as files → Choose folder** | Whoever can open the folder |
+| Plan files on a computer | **Settings → Files, export and print → Choose folder** | Whoever can open the folder |
 | Private GitHub repository | Sync, below | Only someone with your passcode |
-| A single export | **Settings → Export this plan (.json)** | Whoever has the file |
+| A single export | **Settings → Files, export and print → Export this plan (.json)** | Whoever has the file |
 
 ### Going back to an earlier version
 
@@ -413,7 +416,7 @@ Kept for people who already use it. The free Spark plan has no time limit; the 3
    }
    ```
    Anyone who knows your project and room ID can still read and change the plan. Use a room ID that is hard to guess.
-3. In **Settings**, paste the web app config as JSON (double quotes around keys, no trailing comma), enter the same room ID on each device, and press **Connect**.
+3. In **Settings → Sync between devices → Firebase**, paste the web app config as JSON (double quotes around keys, no trailing comma), enter the same room ID on each device, and press **Connect**.
 
 Deleting a plan removes it from every device, but its cloud copy stays in Firestore until you delete it in the console.
 
@@ -441,16 +444,16 @@ If it does not connect: check that the database was created (not just the projec
 
 **What happens to my plans when the app is updated?** They are converted by themselves when you open the new version, with all progress. If you sync, update **every** device before you edit.
 
-**The schedule does not change when I change something.** Switch on **Update the schedule as soon as something changes** in **Planner → Rules**. Plans from very old versions start without it and show a button instead.
+**The schedule does not change when I change something.** Switch on **Update the schedule as soon as something changes** in **Settings → Sessions and breaks**. Plans from very old versions start without it and show a button instead.
 
 **I changed something by mistake.** Use **Undo**. Later: **Settings → Recent changes**. See [Going back to an earlier version](#going-back-to-an-earlier-version).
 
 **Can I replace one course with another?** Yes, without losing the first one. See [Changing the order of big goals](#changing-the-order-of-big-goals).
 
-**How do I add a new course to a plan I follow?** As a new story in the same plan, or with **Add many at once**. Its place in the order decides when it starts. What is finished stays finished.
+**How do I add a new course to a plan I follow?** As a new goal in the same plan, or with **Add many at once**. Its place in the order decides when it starts. What is finished stays finished.
 
 **Does it work without internet?** Yes, once it has been opened. Changes are sent as soon as there is a connection.
 
-**Can it remind me when it is closed?** Not by itself. Use **Settings → Export to calendar (.ics)** and import that file into your phone's calendar. Export it again after bigger changes.
+**Can it remind me when it is closed?** Not by itself. Use **Settings → Files, export and print → Export to calendar (.ics)** and import that file into your phone's calendar. Export it again after bigger changes.
 
 More about problems with sync, keys and files is in [Operations](OPERATIONS.md#when-something-goes-wrong).

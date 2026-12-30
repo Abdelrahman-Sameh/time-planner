@@ -10,7 +10,7 @@ Steps for running the planner. `OWNER` is the GitHub account name.
 | The live site | `https://OWNER.github.io/time-planner/`, published by GitHub Pages from `master`, folder `/ (root)` | Everyone; it holds no plans |
 | Plans | Browser storage on each device | That browser |
 | Synced plans | Private repository, for example `planner-data`, encrypted | Only with the passcode |
-| Plan files | The folder picked under **Settings → Save plans as files** | Whoever can open the folder |
+| Plan files | The folder picked under **Settings → Files, export and print → Save plans as files** | Whoever can open the folder |
 
 There is no server, and nothing to pay or renew except the GitHub key, if it has an end date.
 
@@ -18,7 +18,7 @@ There is no server, and nothing to pay or renew except the GitHub key, if it has
 
 ## Put a change live
 
-1. If the data format changed, export the plans first: **Settings → Export this plan (.json)**.
+1. If the data format changed, export the plans first: **Settings → Files, export and print → Export this plan (.json)**.
 2. Run `node --test` and the browser checks ([TESTING](TESTING.md)), and commit on `master`.
 3. **Look for private data** in everything that will be published, including tests, examples, pictures and commit messages: names, addresses, keys, links, real hours, city, habits. `git log origin/master..master` and `git diff origin/master master` show it all.
 4. **Ask the owner.** One yes covers one push.
@@ -39,7 +39,7 @@ If the change raised `VERSION`, do not go back: plans saved in the newer format 
 ## Set up a new device
 
 1. Open the site. On an iPhone, add it to the Home Screen first and continue inside that app, because Safari keeps separate storage.
-2. On a device that already syncs: **Settings → Setup code for another device**.
+2. On a device that already syncs: **Settings → Sync between devices → Setup code for another device**.
 3. On the new device: **Settings → Sync between devices → Setup code**. Paste the code and type the passcode.
 4. Tick a session on one device and check that it appears on the other within about 30 seconds.
 
@@ -56,10 +56,10 @@ First-time setup is in the [user guide](USER-GUIDE.md#sync-between-devices).
 | "Plan files but no lock file" | `data/key.json` was deleted | Restore it from the repository's history |
 | `planner-data` shows no new commit | The app saves only when a plan changes, about 5 seconds after the last edit. Publishing a new version of the app changes nothing there | Tick a session, wait for **Synced**, and look for a new "Update plan". The files are encrypted, so only the time tells you something |
 | Passcode lost | Nobody can reset it | Plans are still on the devices. Create a new empty repository and connect again |
-| Plan files have an old date | The browser wants permission again | **Settings → Save plans as files → Continue saving**, or choose the folder again |
+| Plan files have an old date | The browser wants permission again | **Settings → Files, export and print → Continue saving**, or choose the folder again |
 | A plan was changed or emptied by mistake | | **Undo**, or **Settings → Recent changes**. On another device, or after clearing the browser: **Every save on GitHub** in the same window, if it syncs through GitHub |
 | The settings were spoiled | They are the same in all plans, so another plan does not help | **Settings → Recent changes**, tick **Also bring back the settings of that time**. Or import a plan file and choose to use its settings in all plans |
-| One plan shows other hours than the rest | It is kept apart, or the question which settings count is still open | **Planner → Rules → This plan**, or **Choose** in the notice |
+| One plan shows other hours than the rest | It is kept apart, or the question which settings count is still open | **Settings → This plan**, or **Choose** in the notice |
 | A plan was deleted by mistake | | Open the list of plans, then **Deleted plans**. Or import its file from the "Deleted plans" subfolder |
 | The app still looks old | The old page is still open | Close it completely and open it again |
 
@@ -86,7 +86,7 @@ What hangs on a path, and is not in the code:
 
 | Folder | What hangs on it |
 |---|---|
-| The save folder | The browser's permission. After a move: **Settings → Save plans as files → Choose folder**. The files are recognised by their `planId`, so none is written twice |
+| The save folder | The browser's permission. After a move: **Settings → Files, export and print → Choose folder**. The files are recognised by their `planId`, so none is written twice |
 | The project folder | Claude Code keeps chats and memory under its path, in `~/.claude/projects/`. Copy the `memory` folder to the entry of the new path |
 | `time-planner/` | Nothing on the site. Scripts and skills outside the repository can name it, so search them for the old path |
 

@@ -13,7 +13,7 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Personal data never becomes public | [OPERATIONS](OPERATIONS.md#keep-the-private-files-safe) | Reading and scanning before each push |
 | Folders are clear and match the names of the repositories | [STRUCTURE](STRUCTURE.md) | `docs: every folder and file at the top of the repository` |
 | Everything is written down in Markdown, to be read again in later chats | [Index](README.md) | `docs: every link leads somewhere`, `docs: the code map lists exactly` |
-| How to use it and how to develop it are written down, step by step | [USER-GUIDE](USER-GUIDE.md), [DEVELOPING](DEVELOPING.md), **Settings → Help** | `docs: every link leads somewhere`, `docs: the app leads to the guide` |
+| How to use it and how to develop it are written down, step by step | [USER-GUIDE](USER-GUIDE.md), [DEVELOPING](DEVELOPING.md), **Settings → User guide** | `docs: every link leads somewhere`, `docs: the app leads to the guide` |
 | Easy to use: any change, and the app does the rest | `inputsChanged()` | Browser |
 | Works on a computer and an iPhone, offline too | `sw.js`, `styles.css` | Browser at phone width; a real iPhone only by the user |
 | Can become a phone app later | No framework, relative paths | |
@@ -91,6 +91,10 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 |---|---|---|
 | Good colours, and a real dark mode | `styles.css`, `theme.js` | Contrast script |
 | A colour per subject, freely chosen | Stories, categories | `every story has a colour` |
+| Easy to find the way: few places, plain names, always a way back | `go`, `showScreen`, `PAGES` in `app.js` | Browser: addresses, Back, reload, search, keyboard, in two sizes |
+| Common things in few steps: adding and searching from every screen | `#addDialog`, `findAll` | Browser |
+| Modern, with some depth, but calm | Variables in `styles.css` | Pictures in both themes; contrast script |
+| A good icon on the iPhone | `icon.svg`, `icon-180.png` | Pictures from 180 down to 29 pixels |
 | Friendly to look at and quick | Today: sky, timeline, week strip | Pictures of every screen; speed script |
 
 What is still open is in [STATUS](STATUS.md#known-problems).

@@ -164,7 +164,13 @@ window.PlannerCalendar = (function () {
         if (i % 7 === 0 || infos[i - 1].label !== x.label) cell.append(div("month-label", x.label));
       }
       if (x.planned) cell.append(load(x, most), div("month-text", E.fmtDuration(x.planned)));
-      if (x.routines && date <= o.today) cell.append(div("month-text", x.routinesDone + "/" + x.routines + " routines"));
+      if (x.routines && date <= o.today) {
+        var r = div("month-text", x.routinesDone + "/" + x.routines), word = document.createElement("span");
+        word.className = "month-word";
+        word.textContent = " routines";
+        r.append(word);
+        cell.append(r);
+      }
       x.due.slice(0, 1).forEach(function (t) { cell.append(div("month-tag due", "Due: " + t)); });
       x.events.slice(0, 2).forEach(function (t) { cell.append(div("month-tag", t)); });
       if (x.habits.length) cell.append(div("month-tag habit-tag", x.habits.length === 1 ? x.habits[0] : x.habits.length + " habits"));

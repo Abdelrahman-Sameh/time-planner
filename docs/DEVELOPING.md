@@ -128,7 +128,7 @@ Read "Planning and state" in [LESSONS](LESSONS.md#planning-and-state) first. Cha
 | Works in the browser, but not offline | `FILES` in `sw.js` |
 | A change does not reach the other plans | `RULES` or `LISTS` in `shared.js` |
 | Something removed comes back | Its removal has no newer time: `later`, `takeBack` |
-| A window shows old values, or a tab is empty | `hidden`: only the visible tab is drawn |
+| A window shows old values, or a screen is empty | `hidden`: only the visible tab is drawn |
 | Typed text jumps or disappears | An update arrived while typing: use `whenIdle` |
 | The page still runs old code | Another tab is open, or the server sends a stored copy. Close all tabs, or reload with Ctrl+F5 |
 | Something is blocked | The console names the rule. Allowed addresses are in the Content-Security-Policy in `index.html`; keep it strict |

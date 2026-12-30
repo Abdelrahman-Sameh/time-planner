@@ -301,16 +301,18 @@ Everything on the page. Exposes nothing. In this order:
 | The order of the stories | `openOrder`, `reorder`, `moveStory`, `drawOrder`, `saveOrder`, `sortable` |
 | Earlier versions | `keepVersion`, `keepDay`, `showVersions`, `versionRow`, `goBack`, `renderDeleted` |
 | Due dates that move by themselves | `followDates`, `followedBanner` |
-| Today | `renderToday`, `renderWeekStrip`, `dayCard`, `nowLine`, `skyStrip`, `fitNames` |
+| Today | `renderToday`, `foldPast`, `renderWeekStrip`, `dayCard`, `nowLine`, `skyStrip`, `fitNames` |
 | Habits to stop | `habitRow`, `habitCard`, `openHabit`, `openSlip`, `resisted`, `later` |
 | Routines, suggestions | `renderRoutines`, `openRoutine`, `renderSuggestions`, `renderAdapt` |
-| Schedule | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
+| Calendar | `renderCalendar`, `renderSchedule`, `placedByUser`, `setView` |
 | Looking back on a week | `renderReview`, `versus`, `openReview`, `lastWeekBanner` |
-| Planner | `renderPlanner`, `renderDays`, `periodRow`, `openDay`, `renderPrayers`, `renderTasks`, `renderStories`, `renderCategories` |
+| Tasks and the pages of Settings | `renderPlanner`, `renderDays`, `periodRow`, `openDay`, `renderPrayers`, `renderTasks`, `renderStories`, `renderCategories` |
 | Import | `importFiles`, `previewText`, `renderPreview` |
 | Plans and files | `showPlan`, `addPlan`, `swapPlan`, `deletePlans`, `renderPlans`, `showFiles` |
 | The same in all plans | `share`, `shareSoon`, `common`, `spread`, `chooseSettings`, `setApart`, `send` |
-| Drawing | `renderAll`, `hidden`, `switchTab`, `typing`, `whenIdle` |
+| Drawing | `renderAll`, `hidden`, `typing`, `whenIdle` |
+| Screens and addresses | `TABS`, `PAGES`, `go`, `showScreen`, `address`, `switchTab`, `renderIndex` |
+| Search | `findAll`, `drawFound`, `openFind`, `showGoal` |
 | Buttons | `actions`: one entry per `data-action` in `index.html` |
 | Sync | `startSync`, `receive`, `reconcile`, `syncPlan`, `githubSync`, `firebaseSync`, `wake`, `flush` |
 | Notifications | `notifyStarts` |

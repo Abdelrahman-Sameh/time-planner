@@ -104,7 +104,7 @@ test("docs: every storage name in the code is documented", () => {
 test("docs: buttons and sections are named as in the app", () => {
   const app = read("index.html").replace(/&amp;/g, "&") + read("frontend/app.js"), github = /Developer settings|Repository name|Pages|Danger Zone|Access tokens/i;
   for (const f of DOCS) {
-    for (const [, way] of read(f).matchAll(/\*\*((?:Settings|Planner|Schedule|Routines|Today) → [^*]+)\*\*/g)) {
+    for (const [, way] of read(f).matchAll(/\*\*((?:Settings|Tasks|Planner|Calendar|Schedule|Routines|Today) → [^*]+)\*\*/g)) {
       if (github.test(way)) continue;
       for (const step of way.split(" → ")) assert.ok(app.includes(step), f + ": the app has no “" + step + "” (" + way + ")");
     }

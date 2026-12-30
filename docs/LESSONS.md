@@ -40,6 +40,7 @@ Other rules that paid off:
 
 ## Interface
 
+- A setting is found by its name, not by where it was built. When a screen needs sub-tabs to hold everything, it is two screens.
 - Decide what colour means before choosing colours. Then keep everything else neutral.
 - Dark mode is its own palette: dark grey rather than black, softer colours, and its own check.
 - Measure contrast with a script that reads the finished page, in both themes. It found faint text that looked fine in pictures, mostly where something was made transparent to look quiet.

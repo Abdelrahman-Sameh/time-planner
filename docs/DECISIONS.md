@@ -12,6 +12,10 @@ The date is the day a decision was first written down.
 | 2026-12-30 | Three weak days in a row make every day lighter | The rule for single weekdays needed two weeks to notice a hard time. |
 | 2026-12-29 | Neutral black instead of blue-grey, in three clear steps | The owner found the dark theme dull. Without a tint, subjects and the amber "now" stand out more. Not pure black: white text on it seems to glow, and cards could not be told apart. |
 | 2026-12-29 | One card for now and the day, with names | The sky was large and bright, but said nothing in words. Now it is a slim line with the prayers over it and the sessions under it by name. A tap opens a session. |
+| 2026-12-30 | Five places, with a page for each group of settings | The old Planner tab mixed tasks with settings, and nobody could guess which of its three parts held something. Each page has an address, so Back, a reload and a bookmark work. |
+| 2026-12-30 | One accent, indigo, for what can be pressed or is chosen | Grey buttons on grey cards did not look like buttons. Indigo is none of the subject colours, and amber and green keep their meaning. |
+| 2026-12-30 | Depth in three steps, made of light and shadow | It shows what lies on the page, what can be pressed and what floats. Tilted or glossy effects were left out: they make text harder to read and say nothing. |
+| 2026-12-30 | "Goal" instead of "Story" on the screen | "Story" is a word from software teams. In the data it is still `stories`, so older plans and devices keep working. |
 | 2026-12-29 | Notices and special days are marked by a dot or amber text, not by a coloured box | A little amber on dark grey turns brown. |
 | 2026-12-29 | The font is Geist | Modern, and its digits are easy to tell apart in an app full of times. Open Font License, 29 KB. |
 | 2026-12-29 | A new order of the stories moves their due dates too | Due dates decide what comes first. If they stayed, dragging would change nothing or make everything late. Each story keeps the days it had to spare. |

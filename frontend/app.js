@@ -384,7 +384,7 @@
     };
   }
   document.querySelectorAll("dialog").forEach(function (box) {
-    box.addEventListener("close", function () { if (box.contains($("toast"))) document.body.append($("toast")); });
+    box.addEventListener("close", function () { if (!box.open && box.contains($("toast"))) (Array.from(document.querySelectorAll("dialog[open]")).pop() || document.body).append($("toast")); });
     box.addEventListener("pointerdown", function (e) { // beside the window
       var r = box.getBoundingClientRect();
       if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { box.returnValue = "cancel"; box.close(); }
@@ -722,13 +722,13 @@
   function openAdjust() {
     var today = todayISO(), box = $("adjustDialog");
     function act(label, fn, primary) { return el("button", { type: "button", class: "btn btn-sm" + (primary ? " btn-primary" : ""), onclick: function () { box.close(); fn(); } }, label); }
-    function part(title, text) { return el("section", { class: "way" }, el("div", {}, el("h3", {}, title), text && el("p", { class: "muted" }, text)), el("div", { class: "row" }, [].slice.call(arguments, 2))); }
+    function part(title, text) { return el("section", { class: "way change" }, el("div", {}, el("h3", {}, title), text && el("p", { class: "muted" }, text)), el("div", { class: "row" }, [].slice.call(arguments, 2))); }
     var from = el("input", { type: "date", value: today, min: today, "aria-label": "First day off" }), to = el("input", { type: "date", value: E.addDays(today, 1), min: today, "aria-label": "Last day off" });
     fill("adjustBody", [
       part("Something came up", "I am busy from now on.", act("15m", function () { interrupt(15); }), act("30m", function () { interrupt(30); }), act("1h", function () { interrupt(60); }), act("2h", function () { interrupt(120); }), act("Rest of today", function () { interrupt("rest"); })),
       part("I can do less today", "The rest moves to the next days.", act("Half as much", lighterDay), act("Nothing more today", function () { takeDayOff(today); })),
       part("I have more time", "Later work moves forward.", act("30m", function () { extraTime(30); }), act("1h", function () { extraTime(60); }), act("2h", function () { extraTime(120); })),
-      part("Days off", "For a trip, an illness or a rest.", act("Tomorrow", function () { takeDayOff(E.addDays(today, 1)); }), from, el("span", {}, "to"), to, act("Take these days off", function () { if (from.value && to.value) takeDaysOff(from.value, to.value); })),
+      part("Days off", "For a trip, an illness or a rest.", act("Tomorrow", function () { takeDayOff(E.addDays(today, 1)); }), el("span", { class: "dates" }, from, "to", to), act("Take these days off", function () { if (from.value && to.value) takeDaysOff(from.value, to.value); })),
       part("Plan the rest again", "From this moment on, with what is still open.", act("Plan again", doReplan)),
       A.late(state).length > 0 && part("Due dates no longer fit", "See the ways out before you choose.", act("Show me", openReplan))
     ].filter(Boolean));
@@ -805,7 +805,7 @@
         label2 && el("button", { class: "btn btn-sm", onclick: action2 }, label2), label3 && el("button", { class: "btn btn-sm", onclick: action3 }, label3)));
   }
   function doReplan() {
-    undoable("Schedule updated", function () {
+    undoable("Planned again", function () {
       E.missedSlots(state.schedule, todayISO(), nowMin()).forEach(E.release); // their time is over
       replan({ leaveMissed: false });
     });
@@ -937,7 +937,7 @@
   function lateBanner(late) {
     var byItself = state.rules.learn && !state.rules.autoDates && "Always adjust the dates for me";
     var x = late[0], days = Math.max.apply(null, late.map(function (y) { return dayDiff(y.due, y.finish); }));
-    var entry = (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }), one = (x.story ? "Story “" : "“") + x.title + "” is due " + prettyDate(x.due) + " but finishes " + prettyDate(x.finish) + ".";
+    var entry = (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }), one = (x.story ? "Goal “" : "“") + x.title + "” is due " + prettyDate(x.due) + " but finishes " + prettyDate(x.finish) + ".";
     if (late.length === 1) return banner("warn", one, "Replan", openReplan, entry.priority !== "high" && "Do it first", function () { doFirst(x); }, byItself, handDates);
     return banner("warn", late.length + " due dates no longer fit your hours, by up to " + days + (days === 1 ? " day" : " days") + ". The first: " + one, "Replan", openReplan, byItself, handDates);
   }
@@ -1017,7 +1017,7 @@
     var late = A.late(state);
     if (late.length) out.push(lateBanner(late));
     if (unscheduled.length) {
-      out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ".", "Add free time", function () { switchTab("planner"); switchPart("times"); }, "Change the tasks", function () { switchTab("planner"); switchPart("tasks"); }));
+      out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ".", "Add free time", function () { go("settings/hours"); }, "Change the tasks", function () { go("tasks"); }));
     }
     var week = lastWeekBanner();
     if (week) out.push(week);
@@ -1034,14 +1034,16 @@
     var blank = !state.queue.length && !state.schedule.length && !state.rules.routines.length && !state.rules.habits.length;
     T.sun(sun.rise, sun.maghrib);
     $("weekStrip").hidden = $("todayTop").hidden = blank;
+    $("adjustBtn").hidden = blank || here !== "today";
     if (blank) {
       fill("todayContent", [el("div", { class: "card" },
         el("h2", {}, "Plan your time"),
-        el("ol", { class: "steps" },
-          el("li", {}, "Type a task, with how long it takes. It gets the next free time."),
-          el("li", {}, "Type something that repeats, such as “Exercise 30m every day at 17:30”, or pick a set in Routines."),
-          el("li", {}, "Set the days and hours you are free in Planner."),
-          el("li", {}, "Tick things off. What you miss moves ahead by itself.")))]);
+        el("p", {}, "Say what you have to do and when you are free. The app decides what goes where, and works it out again when a day goes differently."),
+        el("ol", { class: "steps" }, [
+          ["When you are free", hoursText(state.rules.week), "Set my hours", function () { go("settings/hours"); }],
+          ["What you want to do", "A task, a goal in steps, or a routine", "Add something", actions.add, true],
+          ["Already have a plan?", "On another device, or as a file", "Get my plan", function () { go(files.supported ? "settings/backup" : "settings/sync"); }]
+        ].map(function (x) { return el("li", {}, el("div", {}, el("strong", {}, x[0]), el("span", { class: "muted" }, x[1])), el("button", { class: "btn btn-sm" + (x[4] ? " btn-primary" : ""), onclick: x[3] }, x[2])); })))]);
       return;
     }
     // After midnight, last night's sessions are still the ones that count.
@@ -1053,7 +1055,7 @@
     var work = slots.filter(function (s) { return s.itemId; }), sum = function (list) { return list.reduce(function (a, s) { return a + s.dur; }, 0); }, done = sum(work.filter(function (s) { return s.done; }));
 
     renderWeekStrip(dayShown || today, names);
-    var name = date === today ? "Today" : live ? "Tonight" : date === last ? "Yesterday" : date === E.addDays(today, 1) ? "Tomorrow" : "";
+    var name = date === today ? "" : live ? "Tonight" : date === last ? "Yesterday" : date === E.addDays(today, 1) ? "Tomorrow" : "";
     fill("todayTop", [
       el("div", { class: "day-title" }, el("h2", {}, (name && name + ", ") + E.isoToDate(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })), label && el("span", { class: "chip" }, label),
         work.length > 0 && el("span", { class: "muted" }, live || done ? E.fmtDuration(done) + " of " + E.fmtDuration(sum(work)) + " done" : E.fmtDuration(sum(work)) + " planned")),
@@ -1063,10 +1065,11 @@
 
     var rows = slots.map(function (s) { return { at: s.at, node: slotRow(day, s, names) }; })
       .concat(timed.map(function (x) { return { at: x.start, node: routineRow(x, names) }; }))
-      .concat(E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, node: blockRow(date, b, now) }; }));
+      .concat(E.blocksFor(date, state.rules).filter(function (b) { return b.sameDay && !b.routine; }).map(function (b) { return { at: b.start, end: b.end, free: b.name, node: blockRow(date, b, now) }; }));
     var busyNow = slots.concat(timed.map(function (x) { return { at: x.start, dur: x.end - x.start }; })).some(function (s) { return !s.done && s.at <= now && now < s.at + s.dur; });
     if (live && !busyNow && rows.some(function (r) { return r.at > now; }) && rows.some(function (r) { return r.at <= now; })) rows.push({ at: now, node: el("div", { class: "now-mark" }, el("strong", {}, E.fmtTime(now)), el("i", {})) });
-    rows = rows.sort(function (a, b) { return a.at - b.at; }).map(function (x) { return x.node; });
+    rows = rows.sort(function (a, b) { return a.at - b.at; });
+    rows = (live ? foldPast(rows, now) : rows).map(function (x) { return x.node; });
     var out = [];
     if (!slots.length && !timed.length) {
       var next = state.schedule.find(function (d) { return d.date > date && d.slots.some(function (s) { return !s.done; }); });
@@ -1080,6 +1083,12 @@
     fill("todayContent", out);
   }
 
+  /** Prayers and busy times that are over fold into one line, so that the day begins with what is still ahead. */
+  function foldPast(rows, now) {
+    var n = 0;
+    while (n < rows.length && rows[n].free && rows[n].end <= now) n++;
+    return n < 2 ? rows : [{ at: rows[0].at, node: el("p", { class: "past muted" }, "Earlier: " + rows.slice(0, n).map(function (r) { return r.free; }).join(", ")) }].concat(rows.slice(n));
+  }
   /** The week around the shown day. The bars say how full each day is, and with what. */
   function renderWeekStrip(date, names) {
     var first = R.weekOf(date, state.rules.weekStart), today = todayISO(), days = [];
@@ -1296,7 +1305,7 @@
         })), el("div", { class: "weeks-key muted", "aria-hidden": "true" }, el("i", { class: "free" }), "Not once", el("i", { class: "hit" }), "It happened")),
         el("dl", { class: "facts" },
           fact("Best", s.best > 0 && (s.mins > s.best ? "Now, your longest so far" : H.span(s.best))),
-          !h.limit && fact("Next goal", next.days + (next.days === 1 ? " day" : " days") + ", in " + H.span(next.left)),
+          !h.limit && fact("Next milestone", next.days + (next.days === 1 ? " day" : " days") + ", in " + H.span(next.left)),
           ok.of > 0 && fact("Within the limit", ok.good + " of " + ok.of + (h.per === "week" ? (ok.of === 1 ? " week" : " weeks") : ok.of === 1 ? " day" : " days")),
           fact("Last 30 days", times(s.month)),
           lately > 0 && fact("Resisted, 30 days", times(lately)),
@@ -1449,10 +1458,10 @@
 
   // --- Suggestions and what was learned ---
   function renderSuggestions() {
-    var list = state.rules.learn ? A.suggest(state, todayISO()).slice(0, 2) : [];
+    var list = state.rules.learn ? A.suggest(state, todayISO()).slice(0, 1) : []; // one question at a time
     $("suggestions").hidden = !list.length;
-    fill("suggestions", !list.length ? [] : [el("h2", {}, "Suggestions")].concat(list.map(function (x) {
-      return el("div", { class: "edit-row" }, el("span", { class: "grow" }, x.text),
+    fill("suggestions", !list.length ? [] : [el("h2", {}, "Suggestion")].concat(list.map(function (x) {
+      return el("div", { class: "row" }, el("p", {}, x.text),
         el("button", { class: "btn btn-sm btn-primary", onclick: function () { undoable("Changed", function () { x.apply(state); inputsEdited(); }); } }, x.label),
         el("button", { class: "btn btn-sm", onclick: function () { undoable("Hidden for a month", function () { state.rules.hushed[x.key] = E.addDays(todayISO(), 30); }); } }, "Not now"));
     })));
@@ -1709,7 +1718,9 @@
   }
 
   function renderPlanner() {
-    if (hidden("planner")) return;
+    if (hidden("planner") && hidden("data")) return;
+    stale.planner = stale.data = false;
+    renderIndex();
     var r = state.rules;
     var several = lib.list().length > 1;
     document.querySelectorAll(".shared-note").forEach(function (n) { n.hidden = !several; n.textContent = state.apart ? "These settings count for this plan only." : "These settings count for all your plans."; });
@@ -1982,7 +1993,7 @@
         item.storyId && el("button", { class: "btn btn-sm", onclick: function () {
           item.storyId = "";
           inputsChanged(true);
-        } }, "Take out of story")));
+        } }, "Take out of goal")));
     });
     return el("div", { class: "edit-row task-row" },
       el("div", { class: "order" },
@@ -2054,7 +2065,7 @@
   function moveStory(from, to) { wanted.ids.splice(to, 0, wanted.ids.splice(from, 1)[0]); }
   function swapStories() {
     var a = wanted.ids.indexOf($("swapA").value), b = wanted.ids.indexOf($("swapB").value);
-    if (a === -1 || b === -1 || a === b) return toast("Pick two different stories");
+    if (a === -1 || b === -1 || a === b) return toast("Pick two different goals");
     reorder(function () { var x = wanted.ids[a]; wanted.ids[a] = wanted.ids[b]; wanted.ids[b] = x; });
   }
   function shortDate(iso) { return iso ? E.isoToDate(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""; }
@@ -2156,20 +2167,20 @@
           } }, add, el("button", { class: "btn btn-sm" }, "Add step")),
           el("div", { class: "row" },
             swatches("Colour of " + story.title, story.color, function (i) { story.color = i; changed(); }),
-            el("button", { class: "btn btn-sm", onclick: function () { openStory(story); } }, "Edit story"),
+            el("button", { class: "btn btn-sm", onclick: function () { openStory(story); } }, "Edit goal"),
             el("button", { class: "btn btn-sm", onclick: function () {
               undoable(story.paused ? "“" + story.title + "” is back in the plan" : "“" + story.title + "” is set aside. Its steps and finished work are kept", function () { story.paused = !story.paused; inputsEdited(); }, (story.paused ? "bringing back “" : "setting aside “") + story.title + "”");
               renderPlanner();
             } }, story.paused ? "Bring back" : "Set aside"),
             el("button", { class: "btn btn-sm btn-danger", onclick: function () {
-              undoable("Story and its steps deleted", function () {
+              undoable("Goal and its steps deleted", function () {
                 state.stories.splice(state.stories.indexOf(story), 1);
                 state.queue = state.queue.filter(function (q) { return q.storyId !== story.id; });
                 inputsEdited();
               }, "deleting “" + story.title + "”");
-            } }, "Delete story")));
+            } }, "Delete goal")));
       });
-    }) : [el("p", { class: "muted" }, "No stories yet.")]);
+    }) : [el("p", { class: "muted" }, "No goals yet.")]);
   }
 
   /** One step per line, as in quick add. A "Heading:" line becomes a prefix of the steps below it. */
@@ -2188,7 +2199,7 @@
   function openStory(story, task) {
     storyEdit = { story: story, task: task };
     var from = story || task || {};
-    $("storyHeading").textContent = story ? "Edit story" : task ? "Split into steps" : "New story";
+    $("storyHeading").textContent = story ? "Edit goal" : task ? "Split into steps" : "New goal";
     $("stepsLabel").textContent = (story ? "Add more steps" : "Steps") + ", one per line with their length";
     $("storyTitle").value = from.title || "";
     $("storyTrack").value = from.track || "";
@@ -2229,7 +2240,7 @@
     var id = storyEdit.story ? storyEdit.story.id : S.uid("y"), taskId = storyEdit.task && storyEdit.task.id;
     var steps = parseSteps($("storySteps").value, { id: id, track: values.track });
     if (taskId && !steps.length) { e.preventDefault(); return toast("Add at least one step"); }
-    undoable("Story saved", function () {
+    undoable("Goal saved", function () {
       var story = state.stories.find(function (s) { return s.id === id; });
       if (!story) state.stories.push(story = { id: id, color: state.stories.length % (COLORS - 1), paused: false });
       Object.assign(story, values);
@@ -2285,7 +2296,7 @@
         changed();
       }),
         el("span", {}, mine.length + (mine.length === 1 ? " task, " : " tasks, ") + E.fmtDuration(mine.reduce(function (a, q) { return a + q.min1x; }, 0))),
-        el("button", { class: "btn btn-sm btn-danger", title: "Deletes the category with its tasks and stories. Finished sessions and routines stay.", onclick: function () {
+        el("button", { class: "btn btn-sm btn-danger", title: "Deletes the category with its tasks and goals. Finished sessions and routines stay.", onclick: function () {
           undoable("Deleted " + name + (mine.length ? " and its tasks" : ""), function () {
             state.queue = state.queue.filter(function (q) { return q.track !== name; });
             state.stories = state.stories.filter(function (s) { return s.track !== name; });
@@ -2396,7 +2407,7 @@
   });
 
   function renderTitle() {
-    document.title = state.rules.name + " - Time Planner";
+    document.title = $("screenTitle").textContent + " - " + state.rules.name;
     $("planButton").textContent = state.rules.name;
   }
 
@@ -2575,7 +2586,7 @@
   function typing() {
     var focus = document.activeElement;
     // A field left selected in a background window must not hold up sync.
-    return document.hasFocus() && !!focus && focus.matches("input, textarea") && $("tab-planner").contains(focus);
+    return document.hasFocus() && !!focus && focus.matches("input, textarea") && !!focus.closest("#tab-planner, #tab-data") && !focus.closest("#page-sync");
   }
   var waiting = null; // an update from another device or tab that arrived meanwhile
   function whenIdle(fn) {
@@ -2583,7 +2594,7 @@
     if (!typing()) return fn();
     waiting = before && before !== fn ? function () { before(); fn(); } : fn;
   }
-  $("tab-planner").addEventListener("focusout", function () {
+  $("main").addEventListener("focusout", function () {
     setTimeout(function () {
       if (!waiting || typing()) return;
       var fn = waiting;
@@ -2610,20 +2621,138 @@
   }
 
   // --- Actions ---
-  function switchTab(name) {
-    document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("active", p.id === "tab-" + name); });
+  // --- Screens. Each has an address, so that Back, a reload and a bookmark work: #/calendar, #/settings/hours ---
+  var TABS = { today: "today", calendar: "schedule", tasks: "planner", routines: "routines", settings: "data" };
+  var NAMES = { today: "Today", calendar: "Calendar", tasks: "Tasks", routines: "Routines", settings: "Settings" };
+  /** The pages of Settings: name, what is said about it on the overview, and words to find it by. */
+  var PAGES = {
+    hours: { name: "Free hours", now: function () { return hoursText(state.rules.week); }, words: "week working days budget template available time day off" },
+    prayers: { name: "Prayer times", now: function () { return "Always kept free"; }, words: "fajr dhuhr asr maghrib isha mosque city location ramadan" },
+    busy: { name: "Busy times", now: function () { var n = state.rules.blocks.length; return n ? state.rules.blocks.slice(0, 3).map(function (b) { return b.name; }).join(", ") + (n > 3 ? " and " + (n - 3) + " more" : "") : "None"; }, words: "lunch sleep meals commute block" },
+    holidays: { name: "Holidays and leave", now: function () { return "Leave, trips, Ramadan and the Eids"; }, words: "vacation annual leave eid ramadan event trip special" },
+    planning: { name: "Sessions and breaks", now: function () { var r = state.rules; return E.fmtDuration(r.breakMin) + " break, " + (r.maxChunk ? "up to " + E.fmtDuration(r.maxChunk) + " at once" : "no longest session"); }, words: "rules pause longest shortest length pace speed order week start replan update automatic pages" },
+    learning: { name: "Adjusting by itself", now: function () { return !state.rules.learn ? "Off" : state.rules.autoDates ? "On, due dates too" : "On"; }, words: "learn adapt lighter due dates automatic pace" },
+    categories: { name: "Categories", now: function () { return trackNames().length ? trackNames().slice(0, 4).join(", ") : "None"; }, words: "subjects colours tags" },
+    plan: { name: "This plan", now: function () { return state.rules.name; }, words: "name start date clear delete rename" },
+    sync: { name: "Sync between devices", now: function () { return $("syncPill").textContent; }, words: "github phone iphone passcode setup code firebase cloud" },
+    backup: { name: "Files, export and print", now: function () { return "Plan files, calendar file, import"; }, words: "backup json ics save folder import print reminder" },
+    look: { name: "Appearance and notifications", now: function () { return { auto: "Same as device", light: "Light", dark: "Dark", sun: "Dark after sunset" }[T.choice()]; }, words: "theme dark light colours notify" }
+  };
+  var here = "", places = {}; // the screen that is shown, and how far each one was scrolled
+  function parse(path) {
+    var part = path.replace(/^#?\/?/, "").split("/"), name = TABS[part[0]] ? part[0] : "today";
+    return name === "settings" && PAGES[part[1]] ? "settings/" + part[1] : name;
+  }
+  /** Shows a screen. back: it was reached with Back or Forward, so it opens where the user had left it. */
+  function showScreen(path, back) {
+    path = parse(path);
+    var name = path.split("/")[0], page = path.split("/")[1] || "", tab = TABS[name], moved = path !== here;
+    if (moved && here) places[here] = window.scrollY;
+    here = path;
+    document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("active", p.id === "tab-" + tab); });
+    $("settingsIndex").hidden = !!page;
+    document.querySelectorAll("#tab-data > .page").forEach(function (p) { p.hidden = p.id !== "page-" + page; });
+    $("backBtn").hidden = !page;
+    if (name !== "today") $("adjustBtn").hidden = true;
+    else if (!stale.today) $("adjustBtn").hidden = $("weekStrip").hidden;
+    $("screenTitle").textContent = page ? PAGES[page].name : NAMES[name];
+    renderTitle();
     if (name === "today" && dayShown) { dayShown = ""; stale.today = true; }
-    if (stale[name]) ({ today: renderToday, schedule: renderSchedule, routines: renderRoutines, planner: renderPlanner })[name]();
+    if (stale[tab]) ({ today: renderToday, schedule: renderSchedule, routines: renderRoutines, planner: renderPlanner, data: renderPlanner })[tab]();
+    else if (tab === "data") renderIndex();
     document.querySelectorAll("[data-tab]").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.tab === name);
-      if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+      b.classList.toggle("active", b.dataset.tab === tab);
+      if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    if (!moved) return;
+    window.scrollTo(0, back && places[path] || 0);
+    var focus = document.activeElement; // what was pressed may be gone from the screen: then the title says where one is
+    if (focus && focus !== document.body && !focus.offsetParent && !focus.closest("dialog")) $("screenTitle").focus({ preventScroll: true });
   }
+  /** Puts the name of the screen into the address, also when it was empty or wrong. */
+  function address() { try { if (location.hash !== "#/" + parse(location.hash)) history.replaceState(null, "", "#/" + parse(location.hash)); } catch (e) {} }
+  /** Goes to a screen: "calendar", "settings/hours". */
+  function go(path) {
+    path = parse(path);
+    if (path !== here) try { history.pushState(null, "", "#/" + path); } catch (e) {}
+    showScreen(path);
+  }
+  function switchTab(tab) { go(Object.keys(TABS).find(function (k) { return TABS[k] === tab; })); }
+  window.addEventListener("popstate", function () {
+    document.querySelectorAll("dialog[open]").forEach(function (d) { d.close(); });
+    address();
+    showScreen(location.hash, true);
+  });
+  /** The overview of Settings: every page with what is set there now, so that nobody has to open them to find out. */
+  function renderIndex() {
+    if (!$("tab-data").classList.contains("active")) return;
+    function row(name, now, open, id) { return el("button", { class: "go-row", id: id, onclick: open }, el("span", { class: "grow" }, el("strong", {}, name), el("span", { class: "muted" }, now)), icon("i-right")); }
+    function pages(ids) { return ids.map(function (id) { return row(PAGES[id].name, PAGES[id].now(), function () { go("settings/" + id); }, "to-" + id); }); }
+    function group(title, rows) { return el("section", { class: "go-group" }, el("h2", {}, title), el("div", { class: "card" }, rows)); }
+    fill("settingsIndex", [
+      group("Your time", pages(["hours", "prayers", "busy", "holidays"])),
+      group("How the plan works", pages(["planning", "learning", "categories"])),
+      group("Plans and safety", [row("Recent changes", "Go back to any earlier state", showVersions, "to-changes"), row("All plans", lib.list().length === 1 ? "1 plan" : lib.list().length + " plans", actions.plans)].concat(pages(["plan", "sync", "backup"]))),
+      group("This device", pages(["look"]).concat(el("a", { class: "go-row", href: GUIDE, target: "_blank", rel: "noopener noreferrer" }, el("span", { class: "grow" }, el("strong", {}, "User guide"), el("span", { class: "muted" }, "First steps, every screen, and answers")), icon("i-right"))))
+    ]);
+  }
+  var GUIDE = "https://github.com/Abdelrahman-Sameh/time-planner/blob/master/docs/USER-GUIDE.md";
 
-  function switchPart(name) {
-    document.querySelectorAll("#tab-planner .part").forEach(function (p) { p.hidden = p.id !== "part-" + name; });
-    document.querySelectorAll("[data-part]").forEach(function (b) { b.classList.toggle("on", b.dataset.part === name); b.setAttribute("aria-pressed", String(b.dataset.part === name)); });
+  // --- Search: everything with a name, from every screen ---
+  function findAll(text) {
+    var words = text.toLowerCase().split(/\s+/).filter(Boolean), out = [], today = todayISO();
+    function hit(s) { s = s.toLowerCase(); return words.every(function (w) { return s.indexOf(w) !== -1; }); }
+    function add(kind, name, about, open) { out.push({ kind: kind, name: name, about: about, open: open }); }
+    if (!words.length) return out;
+    state.stories.forEach(function (s) { if (hit(s.title + " " + s.track + " " + s.note)) add("Goals", s.title, s.due ? "due " + prettyDate(s.due) : s.track, function () { showGoal(s.id); }); });
+    state.queue.forEach(function (q) {
+      if (!hit(q.title + " " + q.track + " " + q.note)) return;
+      var s = state.stories.find(function (x) { return x.id === q.storyId; }), next = nextTime(q.id);
+      add("Tasks", q.title, (s ? s.title + ", " : "") + (next ? "next " + next : "no open session"), function () { if (s) return showGoal(s.id, q.title); go("tasks"); $("taskFilter").value = q.title; renderPlanner(); $("taskFilter").scrollIntoView({ block: "center" }); });
+    });
+    state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (!s.itemId && d.date >= today && hit(s.title + " " + s.note)) add("Events", s.title, prettyDate(d.date) + " at " + E.fmtTime(s.at), function () { openSlot(s.id); }); }); });
+    state.rules.routines.forEach(function (r) { if (hit(r.title)) add("Routines", r.title, R.describe(r, prayerNames()), function () { go("routines"); openRoutine(r); }); });
+    state.rules.habits.forEach(function (h) { if (hit(h.title)) add("Routines", h.title, "Habit to stop", function () { go("routines"); }); });
+    [["Take a day off, busy, less or more time", "change today interruption lighter ill trip replan", openAdjust], ["Recent changes", "undo back versions history mistake", showVersions], ["All plans", "switch new plan delete", actions.plans]].forEach(function (x) { if (hit(x[0] + " " + x[1])) add("Do", x[0], "", x[2]); });
+    Object.keys(PAGES).forEach(function (id) { if (hit(PAGES[id].name + " " + PAGES[id].words)) add("Settings", PAGES[id].name, PAGES[id].now(), function () { go("settings/" + id); }); });
+    return out;
   }
+  function showGoal(id, step) {
+    openStories[id] = true;
+    go("tasks");
+    renderPlanner();
+    var box = $("storyEditor").querySelector("[data-story='" + CSS.escape(id) + "']");
+    if (!box) return;
+    var rows = step ? Array.from(box.querySelectorAll("input")).filter(function (i) { return i.value === step; }) : [];
+    (rows[0] || box).scrollIntoView({ block: rows[0] ? "center" : "start" });
+    if (rows[0]) rows[0].focus({ preventScroll: true });
+  }
+  function drawFound() {
+    var all = findAll($("findInput").value), kinds = [], most = 8;
+    all.forEach(function (x) { if (kinds.indexOf(x.kind) === -1) kinds.push(x.kind); });
+    fill("findList", !$("findInput").value.trim() ? [el("p", { class: "muted" }, "Type a part of a name, such as a task, a goal, an event or a setting.")] : !all.length ? [el("p", { class: "muted", role: "status" }, "Nothing has that name. Try a shorter word.")] :
+      [].concat.apply([], kinds.map(function (k) {
+        var list = all.filter(function (x) { return x.kind === k; });
+        return [el("h3", {}, k)].concat(list.slice(0, most).map(function (x) {
+          return el("button", { class: "go-row", onclick: function () { $("findDialog").close(); x.open(); } }, el("span", { class: "grow" }, el("strong", {}, x.name), x.about && el("span", { class: "muted" }, x.about)));
+        }), list.length > most ? el("p", { class: "muted" }, "And " + (list.length - most) + " more. Type more of the name.") : []);
+      })));
+  }
+  function openFind() { $("findInput").value = ""; drawFound(); show("findDialog"); $("findInput").focus(); }
+  $("findInput").addEventListener("input", drawFound);
+  $("findForm").addEventListener("submit", function (e) { e.preventDefault(); var first = $("findList").querySelector("button"); if (first) first.click(); });
+  $("findDialog").addEventListener("keydown", function (e) {
+    var by = { ArrowDown: 1, ArrowUp: -1 }[e.key], list = [$("findInput")].concat(Array.from($("findList").querySelectorAll("button")));
+    if (!by) return;
+    e.preventDefault();
+    list[Math.max(0, Math.min(list.length - 1, list.indexOf(document.activeElement) + by))].focus();
+  });
+  document.addEventListener("keydown", function (e) {
+    var quick = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+    if (document.querySelector("dialog[open]") || !quick && (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, select, textarea"))) return;
+    if (quick || e.key === "/") { e.preventDefault(); openFind(); }
+    else if (e.key.toLowerCase() === "n") { e.preventDefault(); actions.add(); }
+  });
 
   function download(name, type, text) {
     var url = URL.createObjectURL(new Blob([text], { type: type }));
@@ -2637,12 +2766,6 @@
     inputsChanged(true);
   }
 
-  /** On a phone the fields for adding are behind the "+" of the top bar; in wide windows they are always there. */
-  function adding(on) {
-    $("tab-today").classList.toggle("adding", on);
-    $("addBtn").setAttribute("aria-expanded", String(on));
-    if (on) { window.scrollTo(0, 0); $("quickInput").focus(); }
-  }
   function setTheme(choice) { T.set(choice); showTheme(); }
   function showTheme() {
     var light = T.apply(), choice = T.choice();
@@ -2658,11 +2781,11 @@
 
   var actions = {
     adjust: openAdjust, adjustClose: function () { $("adjustDialog").close(); },
-    add: function () {
-      var on = !$("tab-today").classList.contains("adding") || !$("tab-today").classList.contains("active");
-      if (!$("tab-today").classList.contains("active")) switchTab("today");
-      adding(on);
-    },
+    add: function () { show("addDialog"); $("quickInput").focus(); }, addClose: function () { $("addDialog").close(); },
+    find: openFind, findClose: function () { $("findDialog").close(); },
+    skip: function () { $("screenTitle").focus(); },
+    toSettings: function () { go("settings"); }, toSync: function () { go("settings/sync"); },
+    toImport: function () { go("tasks"); $("importCard").scrollIntoView({ block: "start" }); },
     theme: function () { setTheme(T.apply() ? "dark" : "light"); },
     releaseAll: function () { undoable("The planner decides about every session again", function () { placedByUser().forEach(E.release); inputsEdited(); }, "letting the planner decide about every session"); },
     openOrder: openOrder, orderReset: startOrder, orderSwap: swapStories, orderSave: saveOrder,
@@ -2670,7 +2793,7 @@
     versionsClose: function () { $("versionsDialog").close(); },
     replan: function () { doReplan(); switchTab("schedule"); },
     openReplan: openReplan,
-    replanHours: function () { $("replanDialog").close(); switchTab("planner"); switchPart("times"); },
+    replanHours: function () { $("replanDialog").close(); go("settings/hours"); },
     replanClose: function () { $("replanDialog").close(); },
     viewDay: function () { setView("day"); },
     viewWeek: function () { setView("week"); },
@@ -2716,10 +2839,10 @@
     connect: connectSync, pushNow: forcePush, pullNow: forcePull, disconnect: disconnectSync, versions: showVersions, setupCode: showSetupCode
   };
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-action], [data-tab], [data-part]");
+    var b = e.target.closest("[data-action], [data-tab]");
     if (!b) return;
-    if (b.dataset.part) switchPart(b.dataset.part);
-    else if (b.dataset.tab) switchTab(b.dataset.tab); else actions[b.dataset.action]();
+    if (b.closest(".kinds")) $("addDialog").close();
+    if (b.dataset.tab) switchTab(b.dataset.tab); else actions[b.dataset.action]();
   });
 
   $("quickAdd").addEventListener("submit", function (e) {
@@ -2735,7 +2858,12 @@
     }
     var item = S.parseQuickAdd($("quickInput").value, { rules: state.rules, today: todayISO() });
     if (!item) return toast("Give the task a name");
-    undoable("Added “" + item.title + "” (" + E.fmtDuration(item.min1x) + ")", function () { state.queue.push(item); replan(); });
+    undoable("", function () {
+      state.queue.push(item);
+      replan();
+      var next = nextTime(item.id);
+      return "Added “" + item.title + "” (" + E.fmtDuration(item.min1x) + ")" + (next ? ", planned " + next : "");
+    });
     $("quickInput").value = "";
   });
   $("taskFilter").addEventListener("input", renderPlanner);
@@ -2830,6 +2958,7 @@
   function setSyncUI(pill, kind, diag) {
     $("syncPill").textContent = pill;
     $("syncPill").className = "badge " + kind;
+    if ($("to-sync")) $("to-sync").querySelector(".muted").textContent = pill;
     $("syncTools").hidden = !cloud;
     $("syncForms").hidden = !!cloud;
     $("vaultTools").hidden = !(cloud && cloud.vault);
@@ -3087,13 +3216,16 @@
 
   // Connecting to GitHub: a key and passcode on the first device, a setup code and the same passcode on the others.
   function saying(work) {
+    var buttons = $("syncForms").querySelectorAll("form .btn-primary");
+    function wait(on) { buttons.forEach(function (b) { b.disabled = on; b.textContent = on ? "Checking…" : "Connect"; }); }
     $("syncDiag").textContent = "Checking…";
+    wait(true);
     return work.then(function () {
       try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify({ github: true })); } catch (e) {}
       ["vaultKey", "vaultPass", "vaultPass2", "codeText", "codePass"].forEach(function (id) { $(id).value = ""; });
       $("vaultRepeat").hidden = true;
       startSync(githubSync());
-    }).catch(function (err) { if (err) $("syncDiag").textContent = err.message; });
+    }).catch(function (err) { if (err) $("syncDiag").textContent = err.message; }).then(function () { wait(false); });
   }
   $("vaultForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -3178,9 +3310,9 @@
   function whatReturns(x, settings) {
     var say = [];
     if (settings.length) say.push("These settings go back: " + settings.join(", ").toLowerCase() + ".");
-    if (x.order) say.push("The stories go back to the order they had.");
+    if (x.order) say.push("The goals go back to the order they had.");
     if (x.dates) say.push(x.dates === 1 ? "1 due date changes back." : x.dates + " due dates change back.");
-    if (x.aside) say.push(x.aside === 1 ? "1 story that is set aside now returns, or the other way round." : x.aside + " stories that are set aside now return, or the other way round.");
+    if (x.aside) say.push(x.aside === 1 ? "1 goal that is set aside now returns, or the other way round." : x.aside + " goals that are set aside now return, or the other way round.");
     if (x.back.length) say.push((x.back.length === 1 ? "1 task comes back: " : x.back.length + " tasks come back: ") + some(x.back) + ".");
     if (x.gone.length) say.push((x.gone.length === 1 ? "1 task that you added since then goes: " : x.gone.length + " tasks that you added since then go: ") + some(x.gone) + ".");
     return say.length ? say : ["The tasks, their order and their dates are the same as now."];
@@ -3305,7 +3437,7 @@
   // --- Start ---
   showTheme();
   try {
-    if (["day", "month", "list"].indexOf(localStorage.getItem(VIEW_KEY)) !== -1) view = localStorage.getItem(VIEW_KEY);
+    if (["day", "month", "list", "review"].indexOf(localStorage.getItem(VIEW_KEY)) !== -1) view = localStorage.getItem(VIEW_KEY);
     $("notifyToggle").checked = notifyOn();
     var saved = JSON.parse(localStorage.getItem(SYNC_CFG_KEY));
     if (saved && saved.github) startSync(githubSync());
@@ -3317,6 +3449,9 @@
   } catch (e) {}
   readCarried();
   if (settle()) save(); else persist();
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  address();
+  showScreen(location.hash);
   renderAll();
   share();
   keepDay();

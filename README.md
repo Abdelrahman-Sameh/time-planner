@@ -23,7 +23,7 @@ Turns a list of tasks into a day-by-day schedule that fits the hours you actuall
 - **Ramadan and the Eids** are predicted every year, and prayer times for every day.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
 - **Several plans:** keep old, current and future plans side by side, each with its own tasks and schedule. Settings, events and finished sessions are the same in all of them.
-- **Stories:** split a big goal into steps, with one due date and overall progress.
+- **Goals:** split something big into steps, with one due date and overall progress.
 - **Routines:** things that repeat daily, weekly, monthly or yearly, at a time, after a prayer, or as a checklist, with their history.
 - **Big changes made easy:** drag your goals into another order, swap two, or set one aside. You see the new dates before you save.
 - **A way back:** the app keeps earlier versions of each plan by itself, and you can name a good one.
@@ -50,4 +50,4 @@ python -m http.server 5500   # then open http://localhost:5500
 node --test                  # tests, needs Node 20 or later
 ```
 
-No packages and no build step. [`examples/study-plan.json`](examples/study-plan.json) is a complete plan to try it with: Rust, Design Patterns, QNX and CCNA v2.0, with practice, projects, weekly reviews, prayer times, Ramadan and Eid. Load it with **Settings → Import a plan or backup**.
+No packages and no build step. [`examples/study-plan.json`](examples/study-plan.json) is a complete plan to try it with: Rust, Design Patterns, QNX and CCNA v2.0, with practice, projects, weekly reviews, prayer times, Ramadan and Eid. Load it with **Settings → Files, export and print → Import a plan or backup**.

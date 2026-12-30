@@ -60,7 +60,7 @@ Sessions the user moved                                         └─►  work 
 2. If planning is affected, `E.generateSchedule(A.rules(state), S.planQueue(state), state.schedule, clock())` works out the schedule.
 3. `save()` marks what changed (`F.note`) and counts `rev` up. `persist()` writes to browser storage and to the plan file.
 4. With sync, `push()` sends the plan after a pause: 5 seconds for GitHub.
-5. `renderAll()` draws the visible tab.
+5. `renderAll()` draws the visible screen. Which one that is stands in the address (`#/tasks`, `#/settings/hours`); `go()` changes it and `showScreen()` follows it.
 6. If the change concerns all plans, `share()` passes it on after 0.4 seconds and lays out the plans it reached.
 
 Coming in: `check()` or `watch()` finds news, `receive()` validates and merges, and the plan is drawn once nobody is typing (`whenIdle`).

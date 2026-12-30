@@ -51,13 +51,14 @@ Skills: `change-planner-app` and `build-plan-file`. `tests/docs.test.js` fails w
 
 Scripts are IIFEs in ES5 style on `window`, loaded in the order given in `docs/ARCHITECTURE.md`. New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
-Buttons use `data-action` (looked up in the `actions` map in `app.js`), `data-tab`, or `data-part` for the sections of the Planner tab. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
+Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-tab`. On the screen a story is called **goal**, the tab `planner` **Tasks**, `schedule` **Calendar** and `data` **Settings**; the old names stay in the code and the data. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
 ### Drawing
 
-- Only the visible tab is drawn. `renderToday`, `renderSchedule`, `renderRoutines` and `renderPlanner` begin with `if (hidden(NAME)) return;`, and `switchTab()` draws a tab that is out of date. Code that needs a tab's elements must switch to it first.
+- Every screen has an address (`#/calendar`, `#/settings/hours`). Go there with `go(path)`; `showScreen` shows it, and Back works by itself. A new page of Settings is a `<div class="page" id="page-NAME">` and an entry in `PAGES`, which also puts it on the overview and into the search.
+- Only the visible tab is drawn. `renderPlanner` draws both Tasks and the pages of Settings, because they share fields. `renderToday`, `renderSchedule`, `renderRoutines` and `renderPlanner` begin with `if (hidden(NAME)) return;`, and `switchTab()` draws a tab that is out of date. Code that needs a tab's elements must switch to it first.
 - A plan can have hundreds of days and tasks. Put what is inside a `<details>` into `lazy(box, body)`, which builds it when it is opened.
-- The interface is neutral; colour stands for the sky, a subject, now (`--now`) or done (`--done`). `colorOf(slot)` gives the class `c0`–`c7` (story, else category; `c7` grey for events), which sets `--c`, `--tint` and `--ink`. Colours are variables in `:root` (dark) and `[data-theme="light"]`; `--btn` and `--well` change on cards. Quiet things get a quiet colour, never `opacity` on text. How the subject colours were made is in `docs/DECISIONS.md`.
+- Sizes, radii and depth are variables in `:root` (`--t1`–`--t4`, `--s1`–`--s6`, `--r1`–`--r3`, `--d1`–`--d3`): 1 lies on the page, 2 can be pressed, 3 floats. One accent (`--accent`, indigo) marks what can be pressed or is chosen. Otherwise colour stands for the sky, a subject, now (`--now`) or done (`--done`). `colorOf(slot)` gives the class `c0`–`c7` (story, else category; `c7` grey for events), which sets `--c`, `--tint` and `--ink`. Colours are variables in `:root` (dark) and `[data-theme="light"]`; `--btn` and `--well` change on cards. Quiet things get a quiet colour, never `opacity` on text. How the subject colours were made is in `docs/DECISIONS.md`.
 - `theme.js` sets `.home-screen` in the iPhone app, where the clock is always white: what lies behind it must stay dark.
 - Symbols are `<symbol>`s in `index.html`, used through `icon("i-NAME")`.
 
@@ -102,6 +103,7 @@ Settings, routines, habits, events and finished sessions belong to the person, n
 - A session moved later on its own day leads: later work, and the parts of its task beyond `wish.before`, wait for it that day (in `balanced` mode, within its category). Nothing waits across days, or one session placed next week would stop the plan. Changing its length also changes its `credit`, so the difference is planned elsewhere; finishing early keeps the credit.
 - The session in progress keeps its start when the plan is laid out again; if something takes part of its time, it ends there. Placed work gives way to events, is dropped with its task, and counts as missed once it is over. Missed sessions of today stay (`leaveMissed`) until the user reschedules or takes the day off, unless work finished in another plan covers them. Last night's hours still count after midnight (`clock()`).
 - Prayers (`rules.prayer`) are always on and come out of `blocksFor` with `prayer: true`. They win over placed sessions; only events and finished sessions may overlap them. They take longer in Ramadan (`rules.prayer.ramadan`).
+- What a change leads to is worked out before it is saved (`changes.js`): a big one asks first, a small one says what moved and offers Undo. So every change goes through `inputsChanged()` or `undoable()`.
 - What a move does is said by comparing the plan before and after (`whereItWent()` in `app.js`), so the message is never a guess.
 - Always schedule with `A.rules(state)`, not `state.rules`: it adds the learned `pace` per category and `load` per weekday. They are computed each time and never stored. Convert between minutes and credit with `speedFor(track)`.
 - `newDay()` closes past days (`A.closeDays`) and replans. It does nothing while typing, with a dialog open, with `rules.auto` or `rules.learn` off, or until a synced plan has been compared with the server (`cloud.fresh`).

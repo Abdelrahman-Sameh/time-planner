@@ -132,7 +132,7 @@ Proposed together with the habits, for daily use, and accepted by the user.
 The user asked for everything to be documented in a clear structure: the information, the process, how to develop the app and how to use it.
 
 - The README had grown to one long page that was front page, guide and setup in one. It is now a front page.
-- [USER-GUIDE](USER-GUIDE.md): first steps, what to do each day, week and month, every screen with pictures, and questions and answers. **Settings → Help** leads to it.
+- [USER-GUIDE](USER-GUIDE.md): first steps, what to do each day, week and month, every screen with pictures, and questions and answers. "Help" in Settings leads to it.
 - [DEVELOPING](DEVELOPING.md): setting up a computer, the process from a wish to a live change, recipes, and where to look when something fails.
 - The steps for going live now include the search for private data and the owner's yes, which had only been written in the skills.
 
@@ -163,5 +163,14 @@ The user wanted friendlier dark colours, a better black, more modern labels and 
 - The dark theme lost its blue-green tint and is now a neutral black in three steps. Notices and leave days no longer look brown.
 - The large sky picture became a slim line inside one card: the task of the moment with its buttons, the prayers by name, the sessions by name, and the time now.
 - Geist replaced Figtree, with lighter weights and slightly larger small labels.
+
+## 22. Changes without fear, and a new way through the app (30 December)
+
+The app was hard to navigate, and changing something felt dangerous: in a test, ordinary edits moved up to hundreds of sessions without a word, and most could not be taken back.
+
+- **Safety first:** each change is worked out before it is saved. A big one shows what it leads to and asks; every one is listed under "Recent changes" and can be taken back, also after a restart.
+- **Life gets in the way:** a part of a session can be finished, days off are two taps, and what nobody ticked gets a new time by itself after an hour, with a question on Today.
+- **Five places:** Today, Calendar, Tasks, Routines and Settings. The Planner tab with its three parts is gone; its settings have pages of their own. Add and Search are on every screen, and Back works.
+- **Look:** one accent, shared sizes, three steps of depth, and a new icon.
 
 What is going on now is in [STATUS](STATUS.md).

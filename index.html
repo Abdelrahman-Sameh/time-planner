@@ -28,6 +28,7 @@
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.500 6l-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.500l6-6 6 6"/></symbol>
@@ -44,23 +45,30 @@
   <symbol id="k-routine" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.900L19 9M19 4.500V9h-4.500M19 12a7 7 0 0 1-12 4.900L5 15M5 19.500V15h4.500"/></symbol>
 </svg>
 
-<header class="topbar">
+<button class="skip btn no-print" data-action="skip">Skip to the content</button>
+<header class="topbar no-print">
   <div class="topbar-inner">
-    <h1><button id="planButton" class="plan-button" data-action="plans" title="Switch or manage plans"></button></h1>
-    <nav class="nav-tabs no-print" aria-label="Main">
-      <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
-      <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
+    <button id="planButton" class="plan-button" data-action="plans" title="Switch or manage plans"></button>
+    <button id="syncPill" class="badge badge-info" data-action="toSync" title="How your plans are saved">On this device</button>
+    <button id="findBtn" class="find-btn" data-action="find" title="Search ( / )" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg><span>Search</span></button>
+    <button id="addBtn" class="btn btn-primary" data-action="add" title="Add something ( N )" aria-label="Add"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add</span></button>
+    <nav class="nav-tabs" aria-label="Main">
+      <button data-tab="today" class="active" aria-current="page"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
+      <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Calendar</button>
+      <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Tasks</button>
       <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
-      <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
       <button data-tab="data"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
     </nav>
-    <span id="syncPill" class="badge badge-info">On this device</span>
-    <button class="icon-btn no-print" id="addBtn" data-action="add" aria-label="Add a task or event" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-    <button class="icon-btn no-print" id="themeBtn" data-action="theme" aria-label="Use light colours"></button>
+    <button class="icon-btn" id="themeBtn" data-action="theme" aria-label="Use light colours"></button>
   </div>
 </header>
 
-<main class="container">
+<main class="container" id="main">
+  <div class="page-head no-print">
+    <button class="back" id="backBtn" data-action="toSettings" hidden><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Settings</button>
+    <h1 id="screenTitle" tabindex="-1">Today</h1>
+    <button class="btn" id="adjustBtn" data-action="adjust">Change today</button>
+  </div>
   <div id="banners" class="no-print"></div>
 
   <section id="tab-today" class="panel active">
@@ -68,20 +76,9 @@
     <div id="weekStrip" class="week-strip no-print" role="group" aria-label="Days of this week"></div>
     <div id="todayTop"></div>
     <div class="today">
-      <div class="adder no-print">
-        <form id="quickAdd">
-          <input type="text" id="quickInput" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m" />
-          <button class="btn btn-primary">Add</button>
-        </form>
-        <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
-        <div class="quick-actions">
-          <button class="btn btn-sm" data-action="newEvent">Add event</button>
-          <button class="btn btn-sm" data-action="adjust">Change today</button>
-        </div>
-      </div>
       <div id="todayContent"></div>
+      <div id="suggestions" class="card no-print" hidden></div>
       <div class="side">
-        <div id="suggestions" class="card no-print" hidden></div>
         <div id="overview" class="card" hidden>
           <div id="goalNow" class="goal">
             <h2 id="goalName"></h2>
@@ -129,7 +126,7 @@
     </div>
     <div id="listView">
     <div class="row no-print">
-      <input type="text" id="searchInput" class="grow" aria-label="Search sessions" placeholder="Search tasks, categories, dates" />
+      <input type="text" id="searchInput" class="grow" aria-label="Search sessions" placeholder="Search sessions" />
       <select id="filterMode" aria-label="Show">
         <option value="all">All sessions</option>
         <option value="pending">To do</option>
@@ -142,31 +139,10 @@
     </div>
   </section>
 
-  <section id="tab-routines" class="panel">
-    <div class="card">
-      <div class="card-head"><h2>Routines</h2>
-        <div class="row"><select id="routinePreset" aria-label="Ready-made routines"></select><button class="btn btn-sm btn-primary" data-action="newRoutine">New routine</button></div></div>
-      <p class="muted">Things that come back every day, week, month or year. With a time, work is planned around them. Without one, they are a checklist on Today. Monthly and weekly ones stay on the list if you miss their day.</p>
-      <div id="routineEditor"></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h2>Habits to stop</h2><button class="btn btn-sm btn-primary" data-action="newHabit">New habit</button></div>
-      <p class="muted">Something you want to do less, or not at all. Press <strong>It happened</strong> each time, and the app counts the days since then. Press <strong>I resisted</strong> when the urge came and you did not give in. After a few times it also shows when and why it usually happens.</p>
-      <div id="habitEditor"></div>
-    </div>
-  </section>
-
   <section id="tab-planner" class="panel">
-    <div class="row no-print">
-      <div class="seg" role="group" aria-label="Planner section">
-        <button class="btn on" data-part="tasks" aria-pressed="true">Tasks</button>
-        <button class="btn" data-part="times" aria-pressed="false">Days and times</button>
-        <button class="btn" data-part="rules" aria-pressed="false">Rules</button>
-      </div>
-    </div>
     <div class="part" id="part-tasks">
     <div class="card">
-      <div class="card-head"><h2>Stories</h2><div class="row"><button class="btn btn-sm" id="orderBtn" data-action="openOrder">Change order</button><button class="btn btn-sm btn-primary" data-action="newStory">New story</button></div></div>
+      <div class="card-head"><h2>Goals</h2><div class="row"><button class="btn btn-sm" id="orderBtn" data-action="openOrder">Change order</button><button class="btn btn-sm" data-action="newStory">New goal</button></div></div>
       <p class="muted">A big goal, such as a project, a course or an exam, split into steps. The steps are scheduled in order, and long steps become several sessions.</p>
       <div id="storyEditor"></div>
     </div>
@@ -190,14 +166,26 @@
       <textarea id="importText" aria-label="Paste a list" placeholder="Or paste a list, one per line:&#10;Networking:&#10;Lesson 1 12:34&#10;Clean Code 464 pages #books&#10;Write summary 45m due:thursday"></textarea>
       <div class="row"><button class="btn" data-action="previewText">Preview list</button></div>
     </div>
+    </div>
+  </section>
+
+  <section id="tab-routines" class="panel">
     <div class="card">
-      <div class="card-head"><h2>Categories</h2>
-        <form id="categoryForm" class="row"><input type="text" id="categoryName" aria-label="New category" placeholder="New category" required /><button class="btn btn-sm">Add</button></form></div>
-      <p class="muted">Use any names you like. Each gets its own colour, for routines and single tasks; steps of a story have the colour of the story. Tasks can also create one with <code>#name</code>.</p>
-      <div id="categoryEditor"></div>
+      <div class="card-head"><h2>Routines</h2>
+        <div class="row"><select id="routinePreset" aria-label="Ready-made routines"></select><button class="btn btn-sm" data-action="newRoutine">New routine</button></div></div>
+      <p class="muted">Things that come back every day, week, month or year. With a time, work is planned around them. Without one, they are a checklist on Today. Monthly and weekly ones stay on the list if you miss their day.</p>
+      <div id="routineEditor"></div>
     </div>
+    <div class="card">
+      <div class="card-head"><h2>Habits to stop</h2><button class="btn btn-sm" data-action="newHabit">New habit</button></div>
+      <p class="muted">Something you want to do less, or not at all. Press <strong>It happened</strong> each time, and the app counts the days since then. Press <strong>I resisted</strong> when the urge came and you did not give in. After a few times it also shows when and why it usually happens.</p>
+      <div id="habitEditor"></div>
     </div>
-    <div class="part" id="part-times" hidden>
+  </section>
+
+  <section id="tab-data" class="panel">
+    <div id="settingsIndex"></div>
+    <div class="page" id="page-hours" hidden>
     <p class="muted shared-note" hidden></p>
     <div class="card">
       <h2>Your next two weeks</h2>
@@ -210,6 +198,26 @@
       <p class="muted">When you are free, and how much of that time to fill. Tap a day to move it to that row. An end time before the start runs past midnight.</p>
       <div id="weekEditor"></div>
     </div>
+    </div>
+    <div class="page" id="page-prayers" hidden>
+    <p class="muted shared-note" hidden></p>
+    <div class="card" id="prayerCard">
+      <p class="muted">Calculated for every date at your location, and always kept free. No session is planned during a prayer, and one you move there goes after it. Correct a time to match your mosque and the difference is kept as the days change.</p>
+      <div id="prayerPlace" class="grid"></div>
+      <div id="prayerEditor"></div>
+    </div>
+    </div>
+    <div class="page" id="page-busy" hidden>
+    <p class="muted shared-note" hidden></p>
+    <div class="card">
+      <div class="card-head">
+        <div class="row"><select id="presetSelect" aria-label="Busy time presets"></select><button class="btn btn-sm" data-action="addBlock">Add</button></div></div>
+      <p class="muted">Repeating times to keep free, such as meals or commutes. No weekday selected means every day.</p>
+      <div id="blockEditor"></div>
+    </div>
+    </div>
+    <div class="page" id="page-holidays" hidden>
+    <p class="muted shared-note" hidden></p>
     <div class="card">
       <div class="card-head"><h2>Special times of the year</h2>
         <div class="row"><button class="btn btn-sm" data-action="addLeave">Add annual leave</button><button class="btn btn-sm" data-action="addPeriod">Add another event</button></div></div>
@@ -217,87 +225,48 @@
       <div id="periodEditor"></div>
       <div id="periodMissing" class="row"></div>
     </div>
-    <div class="card" id="prayerCard">
-      <h2>Prayer times</h2>
-      <p class="muted">Calculated for every date at your location, and always kept free. No session is planned during a prayer, and one you move there goes after it. Correct a time to match your mosque and the difference is kept as the days change.</p>
-      <div id="prayerPlace" class="grid"></div>
-      <div id="prayerEditor"></div>
+    </div>
+    <div class="page" id="page-planning" hidden>
+    <p class="muted shared-note" hidden></p>
+    <div class="card">
+      <div id="planFields" class="grid"></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Busy times</h2>
-        <div class="row"><select id="presetSelect" aria-label="Busy time presets"></select><button class="btn btn-sm" data-action="addBlock">Add</button></div></div>
-      <p class="muted">Repeating times to keep free, such as meals or commutes. No weekday selected means every day.</p>
-      <div id="blockEditor"></div>
+      <h2>Plan again</h2>
+      <p class="muted">The plan follows every change by itself. Do this only if you want it laid out once more from now on. Finished sessions and those you placed stay.</p>
+      <div class="row">
+        <button class="btn" data-action="replan">Plan again from now</button>
+        <button class="btn" data-action="openReplan">Due dates that no longer fit</button>
+      </div>
     </div>
     </div>
-    <div class="part" id="part-rules" hidden>
+    <div class="page" id="page-learning" hidden>
+    <p class="muted shared-note" hidden></p>
     <div class="card">
-      <h2>Adapting to you</h2>
       <p class="muted">Unfinished work moves to the next free time after its day. Sessions get the time they really take, learned from “Done” and “15 more minutes” on Today, and weekdays that never work out get lighter. Times you chose yourself only change when you accept a suggestion.</p>
       <div id="adaptInfo"></div>
     </div>
+    </div>
+    <div class="page" id="page-categories" hidden>
     <div class="card">
-      <h2>This plan</h2>
+      <div class="card-head">
+        <form id="categoryForm" class="row"><input type="text" id="categoryName" aria-label="New category" placeholder="New category" required /><button class="btn btn-sm">Add</button></form></div>
+      <p class="muted">Use any names you like. Each gets its own colour, for routines and single tasks; steps of a goal have the colour of the goal. Tasks can also create one with <code>#name</code>.</p>
+      <div id="categoryEditor"></div>
+    </div>
+    </div>
+    <div class="page" id="page-plan" hidden>
+    <div class="card">
       <div id="thisPlan" class="grid"></div>
     </div>
     <div class="card">
-      <h2>Planning rules</h2>
-      <p class="muted shared-note" hidden></p>
-      <div id="planFields" class="grid"></div>
+      <h2>Clear this plan</h2>
+      <p class="muted">Removes all tasks, goals and categories of this plan. Events, routines and settings stay. You see it first, and can go back later.</p>
+      <div class="row"><button class="btn btn-danger" data-action="newPlan">Clear tasks and goals</button></div>
     </div>
-    <div class="row">
-      <button class="btn btn-primary" data-action="replan">Update schedule</button>
-      <button class="btn" data-action="openReplan">Replan due dates</button>
-      <button class="btn btn-danger" data-action="newPlan">Clear tasks and schedule</button>
     </div>
-    <p class="muted">Updating keeps finished and pinned sessions and lays out the rest from now on.</p>
-    </div>
-  </section>
-
-  <section id="tab-data" class="panel">
+    <div class="page" id="page-sync" hidden>
     <div class="card">
-      <h2>Colours</h2>
-      <div class="seg" id="lookWays" role="group" aria-label="Light or dark">
-        <button class="btn" data-look="auto">Same as device</button>
-        <button class="btn" data-look="light">Light</button>
-        <button class="btn" data-look="dark">Dark</button>
-        <button class="btn" data-look="sun">Dark after sunset</button>
-      </div>
-      <p class="muted">“Dark after sunset” follows the sun at the city of your prayer times.</p>
-    </div>
-    <div class="card">
-      <h2>Calendar and backup</h2>
-      <div class="row">
-        <button class="btn" data-action="ics">Export to calendar (.ics)</button>
-        <label class="check"><input type="checkbox" id="notifyToggle" /> Notify me on this device when a session starts (while the app is open)</label>
-      </div>
-      <div class="row">
-        <label class="check">Calendar reminder <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
-      </div>
-      <div class="row">
-        <button class="btn" data-action="exportJson">Export this plan (.json)</button>
-        <button class="btn" data-action="importJson">Import a plan or backup</button>
-        <button class="btn" data-action="print">Print</button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden />
-      </div>
-    </div>
-    <div class="card">
-      <h2>Go back</h2>
-      <p class="muted">The app keeps this plan as it was each morning and before every big change. Save a version yourself when you are happy with it, and it stays until you delete it.</p>
-      <div class="row"><button class="btn btn-primary" data-action="versions">Recent changes</button></div>
-    </div>
-    <div class="card">
-      <h2>Save plans as files</h2>
-      <p class="muted">Pick a folder on your computer, and every plan is kept there as its own JSON file, updated as you go. Progress from your phone is included once it has synced.</p>
-      <div class="row">
-        <button class="btn btn-primary" id="filesChoose" data-action="filesChoose">Choose folder</button>
-        <button class="btn btn-primary" id="filesResume" data-action="filesResume" hidden>Continue saving</button>
-        <button class="btn" id="filesStop" data-action="filesStop" hidden>Stop</button>
-      </div>
-      <p id="filesStatus" class="muted" role="status"></p>
-    </div>
-    <div class="card">
-      <h2>Sync between devices (optional)</h2>
       <p class="muted">Everything works without this. It keeps all your plans the same on your computer and phone. The steps are in the <a href="https://github.com/Abdelrahman-Sameh/time-planner/blob/master/docs/USER-GUIDE.md#sync-between-devices" target="_blank" rel="noopener noreferrer">guide</a>.</p>
       <div id="syncForms">
         <div class="seg" id="syncWays" role="group" aria-label="How to sync">
@@ -338,22 +307,89 @@
           <button class="btn btn-danger" data-action="disconnect">Disconnect</button>
         </div>
       </div>
-      <div id="syncDiag" class="muted">Not connected. Your plan is saved on this device only.</div>
+      <div id="syncDiag" class="muted" role="status">Not connected. Your plan is saved on this device only.</div>
+    </div>
+    </div>
+    <div class="page" id="page-backup" hidden>
+    <div class="card">
+      <h2>Save plans as files</h2>
+      <p class="muted">Pick a folder on your computer, and every plan is kept there as its own JSON file, updated as you go. Progress from your phone is included once it has synced.</p>
+      <div class="row">
+        <button class="btn btn-primary" id="filesChoose" data-action="filesChoose">Choose folder</button>
+        <button class="btn btn-primary" id="filesResume" data-action="filesResume" hidden>Continue saving</button>
+        <button class="btn" id="filesStop" data-action="filesStop" hidden>Stop</button>
+      </div>
+      <p id="filesStatus" class="muted" role="status"></p>
     </div>
     <div class="card">
-      <h2>Help</h2>
-      <p><a href="https://github.com/Abdelrahman-Sameh/time-planner/blob/master/docs/USER-GUIDE.md" target="_blank" rel="noopener noreferrer">User guide</a>: first steps, everyday use, every screen, and answers when something looks wrong.</p>
+      <h2>Export and import</h2>
+      <div class="row">
+        <button class="btn" data-action="exportJson">Export this plan (.json)</button>
+        <button class="btn" data-action="importJson">Import a plan or backup</button>
+        <button class="btn" data-action="print">Print</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+    </div>
+    <div class="card">
+      <h2>Calendar of your phone or computer</h2>
+      <p class="muted">A file with all sessions, for any calendar app.</p>
+      <div class="row">
+        <button class="btn" data-action="ics">Export to calendar (.ics)</button>
+        <label class="check">Reminder <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
+      </div>
+    </div>
+    </div>
+    <div class="page" id="page-look" hidden>
+    <div class="card">
+      <h2>Light or dark</h2>
+      <div class="seg" id="lookWays" role="group" aria-label="Light or dark">
+        <button class="btn" data-look="auto">Same as device</button>
+        <button class="btn" data-look="light">Light</button>
+        <button class="btn" data-look="dark">Dark</button>
+        <button class="btn" data-look="sun">Dark after sunset</button>
+      </div>
+      <p class="muted">“Dark after sunset” follows the sun at the city of your prayer times.</p>
+    </div>
+    <div class="card">
+      <h2>Notifications</h2>
+      <label class="check"><input type="checkbox" id="notifyToggle" /> Notify me on this device when a session starts (while the app is open)</label>
+    </div>
     </div>
   </section>
 </main>
 
 <nav class="bottom-nav no-print" aria-label="Main">
-  <button class="active" aria-current="page" data-tab="today"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
-  <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Schedule</button>
+  <button data-tab="today" class="active" aria-current="page"><svg aria-hidden="true"><use href="#i-today"/></svg>Today</button>
+  <button data-tab="schedule"><svg aria-hidden="true"><use href="#i-schedule"/></svg>Calendar</button>
+  <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Tasks</button>
   <button data-tab="routines"><svg aria-hidden="true"><use href="#i-routines"/></svg>Routines</button>
-  <button data-tab="planner"><svg aria-hidden="true"><use href="#i-planner"/></svg>Planner</button>
   <button data-tab="data"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 </nav>
+
+<dialog id="addDialog">
+  <h2>Add</h2>
+  <form id="quickAdd">
+      <input type="text" id="quickInput" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m" />
+      <button class="btn btn-primary">Add</button>
+    </form>
+    <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
+  <div class="kinds">
+    <button data-action="newStory"><svg class="icon" aria-hidden="true"><use href="#i-planner"/></svg><strong>Goal</strong><span>A course, a project or an exam, in steps</span></button>
+    <button data-action="newEvent"><svg class="icon" aria-hidden="true"><use href="#i-schedule"/></svg><strong>Event</strong><span>An appointment at a fixed time</span></button>
+    <button data-action="newRoutine"><svg class="icon" aria-hidden="true"><use href="#i-routines"/></svg><strong>Routine</strong><span>Something that comes back</span></button>
+    <button data-action="newHabit"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><strong>Habit to stop</strong><span>Counts the days without it</span></button>
+    <button data-action="toImport"><svg class="icon" aria-hidden="true"><use href="#k-document"/></svg><strong>Many at once</strong><span>A folder, files or a list</span></button>
+  </div>
+  <div class="row dialog-actions"><button class="btn" data-action="addClose">Close</button></div>
+</dialog>
+
+<dialog id="findDialog">
+  <form id="findForm">
+    <input type="search" id="findInput" autocomplete="off" aria-label="Search" placeholder="Tasks, goals, sessions, settings" />
+    <button type="button" class="btn" data-action="findClose">Close</button>
+  </form>
+  <div id="findList" role="group" aria-label="Results"></div>
+</dialog>
 
 <dialog id="dayDialog">
   <form id="dayForm" method="dialog">
@@ -509,7 +545,7 @@
 
 <dialog id="plansDialog">
   <h2 tabindex="-1" autofocus>Your plans</h2>
-  <p class="muted">Settings, events and finished sessions are the same in all plans. Tasks, their order and sessions you moved belong to one plan. Plans don't avoid each other's sessions, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
+  <p class="muted">Settings, events and finished sessions are the same in all plans. Tasks, their order and sessions you moved belong to one plan. Plans don't avoid each other's sessions, so follow one at a time, or put goals you want to mix into one plan as goals.</p>
   <div id="planTools"></div>
   <div id="planList"></div>
   <details id="deletedPlans" hidden><summary>Deleted plans</summary><div id="deletedList"></div></details>
@@ -525,8 +561,8 @@
 
 <dialog id="orderDialog">
   <h2 tabindex="-1" autofocus>Change the order</h2>
-  <p class="muted">Drag a story by its handle or use the arrows. Due dates follow the work. Nothing changes until you save.</p>
-  <div class="row order-swap" id="orderSwap"><span>Swap</span> <select id="swapA" aria-label="First story"></select> <span>with</span> <select id="swapB" aria-label="Second story"></select> <button class="btn btn-sm" data-action="orderSwap">Swap</button></div>
+  <p class="muted">Drag a goal by its handle or use the arrows. Due dates follow the work. Nothing changes until you save.</p>
+  <div class="row order-swap" id="orderSwap"><span>Swap</span> <select id="swapA" aria-label="First goal"></select> <span>with</span> <select id="swapB" aria-label="Second goal"></select> <button class="btn btn-sm" data-action="orderSwap">Swap</button></div>
   <div id="orderList"></div>
   <div class="order-foot">
   <div id="orderResult" class="order-result" role="status"></div>
@@ -564,7 +600,7 @@
 <dialog id="storyDialog">
   <form id="storyForm" method="dialog">
     <h2 id="storyHeading"></h2>
-    <label class="field"><span>Story</span><input type="text" id="storyTitle" placeholder="Launch my website" required /></label>
+    <label class="field"><span>Goal</span><input type="text" id="storyTitle" placeholder="Launch my website" required /></label>
     <div class="grid">
       <label class="field"><span>Category</span><input type="text" id="storyTrack" list="trackList" placeholder="General" /></label>
       <label class="field"><span>Priority</span><select id="storyPriority"></select></label>
@@ -582,7 +618,7 @@
     </div>
     <p id="stepsTotal" class="muted" role="status"></p>
     <div class="row dialog-actions">
-      <button class="btn btn-primary" value="save">Save story</button>
+      <button class="btn btn-primary" value="save">Save goal</button>
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>
   </form>
@@ -595,7 +631,7 @@
     <div class="row">
       <label class="check" id="groupField">Make <select id="importGroup"><option value="file">one task per file</option><option value="folder">one task per folder</option></select></label>
       <label class="check">Category for all <input type="text" id="importTrack" list="trackList" placeholder="Keep as listed" /></label>
-      <label class="check">Story <input type="text" id="importStory" list="storyList" placeholder="None" /></label>
+      <label class="check">Goal <input type="text" id="importStory" list="storyList" placeholder="None" /></label>
     </div>
     <p id="importNote" class="muted"></p>
     <div id="importRows"></div>
