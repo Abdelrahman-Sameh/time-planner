@@ -6,14 +6,14 @@ Checked on 30 December 2026. Rewrite this page after every finished task; it is 
 
 | Part | State |
 |---|---|
-| App | Free on GitHub Pages, from `master`. The redesign is on the branch `redesign` and not published |
+| App | Free on GitHub Pages, from `master` |
 | Data format | Version 10 |
 | Sync | Through a private GitHub repository, encrypted |
 | Tests | All pass: `node --test`. Browser checks lie beside the repository |
 
 ## Done recently
 
-- Redesign, on its branch: five places with addresses and Back, Add and Search everywhere, settings on pages of their own, one accent, depth, a new icon
+- Redesign: five places with addresses and Back, Add and Search everywhere, settings on pages of their own, one accent, depth, a new icon
 - Big changes show what they lead to before they are saved, and every change can be taken back
 - Finishing a part, days off from Today, and work that nobody ticked gets a new time by itself
 - A neutral black theme, a new font, and one card for now and the day on Today
@@ -22,7 +22,7 @@ Checked on 30 December 2026. Rewrite this page after every finished task; it is 
 
 ## In progress
 
-The redesign waits for the owner's yes. Then: merge `redesign` into `master`, push, and follow [Put a change live](OPERATIONS.md#put-a-change-live). The data format is unchanged.
+Nothing.
 
 ## Next steps
 
