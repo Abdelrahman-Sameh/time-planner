@@ -1,7 +1,7 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar, P = window.PlannerPrayer;
-  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, O = window.PlannerOrder, X = window.PlannerVersions, H = window.PlannerHabits, V = window.PlannerReview;
+  var R = window.PlannerRoutines, A = window.PlannerAdapt, D = window.PlannerDays, Y = window.PlannerSky, T = window.PlannerTheme, F = window.PlannerShared, O = window.PlannerOrder, X = window.PlannerVersions, H = window.PlannerHabits, V = window.PlannerReview, N = window.PlannerChanges;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
   var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
@@ -70,11 +70,12 @@
     return raw && S.normalize(raw, todayISO());
   }
   function loadState() {
+    broken = [];
     var plans = lib.list(), current = lib.index().current;
     var ids = [current].concat(plans.map(function (p) { return p.id; })).filter(Boolean);
     for (var i = 0; i < ids.length; i++) {
       // A plan that cannot be read stays stored untouched; the next one is opened instead.
-      try { var s = readPlan(ids[i]); if (s) return s; } catch (e) { console.error("Could not read plan " + ids[i], e); }
+      try { var s = readPlan(ids[i]); if (s) return s; } catch (e) { console.warn("Could not read plan " + ids[i], e); broken.push(ids[i]); }
     }
     for (var k = 0; k < OLD_KEYS.length && !ids.length; k++) {
       try {
@@ -85,6 +86,7 @@
     return S.emptyState(todayISO());
   }
 
+  var broken; // ids of plans whose stored text is damaged
   var state = loadState();
   var seen = F.look(state); // tasks, settings, events and finished sessions as they were at the last save, see shared.js
   var openDays = {}, openTasks = {}, openStories = {};
@@ -92,11 +94,18 @@
   var unscheduled = [];
   var cloud = null, pushTimer = null;
 
+  var unsaved = false; // the device refused to save: said until it works again
   function persist() {
+    var was = unsaved;
     dropUndo();
     files.save(state);
-    try { lib.write(state); lib.setCurrent(state.planId); }
-    catch (e) { toast("Could not save on this device: storage is full or blocked"); }
+    try { lib.write(state); lib.setCurrent(state.planId); unsaved = false; }
+    catch (e) { unsaved = true; }
+    if (was !== unsaved) renderBanners();
+  }
+  /** The plan as it was at the last save, before what the user is just typing into a field. Null if that is not certain. */
+  function lastSaved() {
+    try { var p = readPlan(state.planId); return p && p.rev === state.rev ? p : null; } catch (e) { return null; }
   }
   /** Call after every local change to `state`. */
   function save() {
@@ -212,14 +221,16 @@
   }
   /** For edits to rules or tasks: replans right away, or marks the schedule outdated if the user turned that off. */
   function inputsChanged(rerender) {
-    if (state.rules.auto) replan(); else state.dirty = true;
+    var before = lastSaved(), free = unscheduled;
+    if (!safely(before || state, free, function () { inputsEdited(); })) return;
+    var what = before && N.name(before, state);
+    if (what) return conclude(before, free, what, { all: true, rerender: rerender });
     save();
-    renderStats();
-    renderBanners();
-    renderToday();
-    renderSchedule();
+    drawOthers();
     if (rerender) renderPlanner();
   }
+  /** Everything but the fields the user is working in: they show the change already, and drawing them again would move the cursor. */
+  function drawOthers() { renderStats(); renderBanners(); renderToday(); renderSchedule(); renderRoutines(); }
   /** Same as inputsChanged, for use inside undoable(), which saves and renders by itself. */
   function inputsEdited() { if (state.rules.auto) replan(); else state.dirty = true; }
   /** Lays out a plan that came in outdated: an older format, an imported file, or a change made elsewhere. */
@@ -235,9 +246,9 @@
   // --- Safe versions (versions.js): copies on this device, for when Undo is no longer on offer ---
   var kept = X.create(), dayKept = "";
   /** kind "change": title says what is about to happen. Never in the way of the change itself: a full or blocked storage is only logged. */
-  function keepVersion(plan, kind, title) {
+  function keepVersion(plan, kind, title, note) {
     if (S.isBlank(plan)) return;
-    kept.keep(plan, kind, title, todayISO(), Date.now()).catch(function (e) { console.warn("Could not keep a version", e); });
+    kept.keep(plan, kind, title, todayISO(), Date.now(), note).catch(function (e) { console.warn("Could not keep a version", e); });
   }
   /** The plan as it is when a day begins, or when it is first opened on that day. */
   function keepDay() {
@@ -246,13 +257,45 @@
     dayKept = key;
   }
 
-  /** Runs `fn`, then offers to put back the plan as it was before. `fn` may return a better message. big: what this is about to do, if it deserves a safe version. */
-  function undoable(message, fn, big) {
-    var before = S.clone(state);
-    if (big) keepVersion(before, "change", big);
-    message = fn() || message;
-    changed();
-    if (typing()) renderPlanner(); // its fields may belong to something that was just removed
+  /** Runs a change. If it fails half-way, the plan is put back and the user is told, instead of living with half a change. */
+  function safely(before, free, fn) {
+    var look = seen;
+    try { fn(); return true; } catch (err) {
+      console.error(err);
+      state = before; seen = look; unscheduled = free;
+      renderAll();
+      renderPlanner();
+      toast("That did not work, so nothing was changed");
+      return false;
+    }
+  }
+  /**
+   * Runs `fn`, then offers to put back the plan as it was before. `fn` may return a better message. big: what this is about to do,
+   * if it deserves a safe version of its own. how.sure: the user has already seen what it leads to; how.all: see conclude().
+   */
+  function undoable(message, fn, big, how) {
+    var before = S.clone(state), free = unscheduled;
+    if (safely(before, free, function () { message = fn() || message; })) conclude(before, free, message, Object.assign({ big: big }, how));
+  }
+  /**
+   * The end of every change: `state` holds it, but nothing is saved. A change that would delete several things is shown first
+   * (how.all: also one that ends the plan much later or misses due dates). Otherwise it is saved, listed under Recent changes, and
+   * can be undone.
+   */
+  function conclude(before, free, message, how) {
+    var fx = N.effect(before, state, todayISO());
+    if (!how.sure && !S.isBlank(before) && N.big(fx, how.all)) return ask(before, free, message, fx, how);
+    var note = [fx.moved && times(fx.moved, "session") + " moved", fx.end && fx.end !== fx.wasEnd && "last session " + prettyDate(fx.end) + (fx.wasEnd ? ", not " + prettyDate(fx.wasEnd) : "")].filter(Boolean).join(", ");
+    keepVersion(before, how.big ? "change" : "edit", how.big || message, note);
+    if ("rerender" in how) { // from a field
+      save();
+      drawOthers();
+      if (how.rerender) renderPlanner();
+    } else {
+      changed();
+      if (typing()) renderPlanner(); // its fields may belong to something that was just removed
+    }
+    if (note && (how.all || Math.abs(fx.later) > 1) && !/last session/.test(message)) message = message.replace(/\.$/, "") + ": " + note;
     toast(message, function () {
       if (before.planId !== state.planId) return;
       F.takeBack(before, state, Date.now());
@@ -262,6 +305,31 @@
       changed();
       renderPlanner();
     });
+  }
+  /** Shows what a change leads to. The plan stays as it was until the user agrees, also if the app is closed now. */
+  function ask(before, free, message, fx, how) {
+    var after = state, look = seen, left = unscheduled, rev = before.rev, box = $("askDialog");
+    state = before; unscheduled = free;
+    function fact(name, value) { return value && el("div", {}, el("dt", {}, name), el("dd", {}, value)); }
+    $("askWhat").textContent = message + ".";
+    fill("askFacts", [
+      fact("Deleted", fx.lost.length > 0 && some(fx.lost)),
+      fact("Last session", fx.end && fx.wasEnd && (fx.end === fx.wasEnd ? "Stays " + prettyDate(fx.end) : prettyDate(fx.end) + ", not " + prettyDate(fx.wasEnd))),
+      fact("Sessions that move", fx.moved + " of " + fx.total),
+      fact("Due dates missed", fx.late.length > 0 && some(fx.late)),
+      fact("Finished work", "Stays")].filter(Boolean));
+    var answered = false;
+    function answer(yes) {
+      if (answered) return;
+      answered = true;
+      if (!yes) { renderPlanner(); return toast("Nothing was changed"); }
+      if (state !== before || state.rev !== rev) { renderPlanner(); return toast("The plan was just updated from another device. Please make the change again"); }
+      state = after; seen = look; unscheduled = left;
+      conclude(before, free, message, Object.assign({}, how, { sure: true, rerender: true }));
+    }
+    $("askForm").onsubmit = function (e) { answer(!!e.submitter && e.submitter.value === "save"); };
+    box.onclose = function () { if (!box.open) answer(false); }; // open: this is late news about the time before
+    show("askDialog");
   }
 
   /** What today's sessions are measured against. Those that were missed stay where they are until the user decides about them. */
@@ -289,16 +357,44 @@
     if (!now) return toast(text);
     t.firstChild.textContent = now.replace(/([^.])$/, "$1.") + " " + text;
   }
-  function toast(msg, undo) {
+  function toast(msg, undo, label) {
     var t = $("toast");
+    // What lies outside of an open window can be neither seen nor pressed
+    (Array.from(document.querySelectorAll("dialog[open]")).pop() || document.body).append(t);
     t.textContent = "";
     t.append(msg);
-    if (undo) t.append(el("button", { class: "btn btn-sm", onclick: function () { t.classList.remove("show"); undo(); } }, "Undo"));
-    undoOffered = !!undo;
+    if (undo) t.append(el("button", { type: "button", class: "btn btn-sm", onclick: function () { t.classList.remove("show"); undo(); } }, label || "Undo"));
+    undoOffered = !!undo && !label;
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove("show"); }, undo ? 8000 : 3500);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, undo ? 10000 : 5000);
   }
+
+  // --- Windows: closing one never loses what was typed ---
+  function typed(box) { return JSON.stringify(Array.from(box.querySelectorAll("input, select, textarea")).map(function (f) { return f.type === "checkbox" ? f.checked : f.value; })); }
+  /** Opens a window. If it is closed without saving after something was typed, it can be opened again as it was. */
+  function show(id) {
+    var box = $(id), was = "";
+    box.returnValue = "";
+    box.showModal();
+    if (["slotDialog", "routineDialog", "habitDialog", "slipDialog", "storyDialog", "dayDialog", "importDialog"].indexOf(id) === -1) return;
+    was = typed(box);
+    box.onclose = function () {
+      if (!box.open && (box.returnValue === "" || box.returnValue === "cancel") && typed(box) !== was) toast("Closed without saving", function () { var keep = was; show(id); was = keep; }, "Open again");
+    };
+  }
+  document.querySelectorAll("dialog").forEach(function (box) {
+    box.addEventListener("close", function () { if (box.contains($("toast"))) document.body.append($("toast")); });
+    box.addEventListener("pointerdown", function (e) { // beside the window
+      var r = box.getBoundingClientRect();
+      if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { box.returnValue = "cancel"; box.close(); }
+    });
+  });
+  var LENGTH = "Write a length, such as 45m or 1h 30m";
+  function isLength(v) { return E.parseDuration(v, -1) !== -1; }
+  ["slotDur", "dayBudget", "routineDur"].forEach(function (id) {
+    $(id).addEventListener("input", function () { this.setCustomValidity(isLength(this.value) || !this.value ? "" : LENGTH); });
+  });
 
   // --- Shared pieces ---
   function trackNames() {
@@ -373,6 +469,40 @@
       return early ? "Finished. Later work moves up" : "Finished";
     });
   }
+  /** Asks how much of a session is finished, then calls done(part). */
+  var partDone = null;
+  function askPart(title, done) {
+    partDone = done;
+    $("partHeading").textContent = "How much of “" + title + "” is finished?";
+    show("partDialog");
+  }
+  $("partForm").addEventListener("submit", function (e) {
+    var part = +(e.submitter && e.submitter.value);
+    if (part > 0) partDone(part);
+  });
+  /** Where the open work of a task is planned next: "Tue, Jan 12 at 20:15", or "". */
+  function nextTime(itemId) {
+    var today = todayISO(), now = nowMin(), found = "";
+    state.schedule.some(function (d) {
+      return d.date >= today && d.slots.some(function (s) {
+        if (s.itemId !== itemId || s.done || d.date === today && s.at + s.dur <= now) return false;
+        return found = (d.date === today ? "today" : prettyDate(d.date)) + " at " + E.fmtTime(s.at);
+      });
+    });
+    return found;
+  }
+  function restGoes(itemId) { var next = nextTime(itemId); return next ? "The rest is planned " + next : "The rest is planned again"; }
+  function finishPart(id, part) {
+    if (part >= 1) return finishSlot(id);
+    undoable("", function () {
+      var f = findSlot(id), spent = nowMin() - f.slot.at + (f.day.date === E.addDays(todayISO(), -1) ? 1440 : 0);
+      var running = f.day.date >= E.addDays(todayISO(), -1) && spent >= 5 && spent < f.slot.dur;
+      A.partly(f.slot, part, running ? spent : 0);
+      setDone(f.slot, true);
+      replan();
+      return "Noted. " + restGoes(f.slot.itemId);
+    });
+  }
   function postponeSlot(id) {
     undoable("Postponed", function () {
       var f = findSlot(id), base = f.day.date > todayISO() ? f.day.date : todayISO();
@@ -442,22 +572,23 @@
     $("slotFinish").textContent = past < 0 ? "Already done" : past < f.slot.dur ? "Finished now" : "I did it";
     $("slotRemove").textContent = task ? "Remove session" : "Delete event";
     $("slotPostpone").hidden = !open;
+    $("slotPart").hidden = !open || past < 0;
     $("slotRemove").hidden = open;
     fillSlotForm(f.slot.title, f.day.date, f.slot.at, f.slot.dur, f.slot.comment);
     $("slotPostpone").textContent = f.day.date > today ? "Not on this day" : "Not today";
     slotHint();
-    $("slotDialog").showModal();
+    show("slotDialog");
   }
   function newSlot(date, at) {
     editing = { id: "" };
     $("slotHeading").textContent = "Add to the schedule";
     $("slotTaskField").hidden = $("slotTitleField").hidden = false;
-    $("slotPlace").hidden = $("slotFinish").hidden = $("slotPostpone").hidden = $("slotRemove").hidden = true;
+    $("slotPlace").hidden = $("slotFinish").hidden = $("slotPart").hidden = $("slotPostpone").hidden = $("slotRemove").hidden = true;
     $("slotTask").replaceChildren();
     options($("slotTask"), [["", "Event (meeting, appointment…)"]].concat(state.queue.map(function (q) { return [q.id, q.track + ": " + q.title]; })), "");
     fillSlotForm("", date, at, 60, "");
     slotHint();
-    $("slotDialog").showModal();
+    show("slotDialog");
     $("slotTitle").focus();
   }
   function fillSlotForm(title, date, at, dur, comment) {
@@ -523,6 +654,8 @@
       });
     } else if (action === "finish") {
       finishSlot(f.slot.id);
+    } else if (action === "part") {
+      askPart(f.slot.title, function (part) { finishPart(f.slot.id, part); });
     } else if (action === "postpone") {
       postponeSlot(f.slot.id);
     } else if (action === "pin") {
@@ -562,6 +695,44 @@
       };
       replan();
     });
+  }
+  /** Half of what is still planned today. The rest moves to the next days. */
+  function lighterDay() {
+    var today = todayISO(), now = nowMin(), plan = E.dayPlan(today, A.rules(state)), used = 0, open = 0;
+    slotsOn(today).forEach(function (s) { if (!s.itemId) return; if (s.done || s.at <= now) used += s.dur; else open += s.dur; });
+    undoable("Only half as much for the rest of today", function () {
+      state.rules.days[today] = { on: true, start: E.fmtTime(plan.start), end: E.fmtTime(plan.end % 1440), budget: Math.max(5, used + Math.round(open / 10) * 5), extra: false };
+      state.schedule.forEach(function (d) { if (d.date === today) d.slots.forEach(function (s) { if (s.itemId && !s.done && s.at > now) E.release(s); }); });
+      replan();
+    });
+  }
+  /** Several days without work, such as an illness or a trip: one special time, which can be changed in the hours. */
+  function takeDaysOff(from, to) {
+    if (to < from) { var x = from; from = to; to = x; }
+    if (from === to) return takeDayOff(from);
+    undoable("Off from " + prettyDate(from) + " to " + prettyDate(to), function () {
+      state.rules.periods.push(Object.assign(S.newPeriod("event"), { name: "Days off", from: from, to: to, hours: "off" }));
+      Object.keys(state.rules.days).forEach(function (d) { if (d >= from && d <= to) delete state.rules.days[d]; });
+      state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.wish && !s.done && s.wish.date >= from && s.wish.date <= to) s.wish.off = true; }); });
+      if (from <= todayISO()) E.missedSlots(state.schedule, todayISO(), nowMin()).forEach(E.release);
+      replan(from <= todayISO() ? { leaveMissed: false } : null);
+    }, "taking days off");
+  }
+  /** Everything that can happen to a day, in one window. */
+  function openAdjust() {
+    var today = todayISO(), box = $("adjustDialog");
+    function act(label, fn, primary) { return el("button", { type: "button", class: "btn btn-sm" + (primary ? " btn-primary" : ""), onclick: function () { box.close(); fn(); } }, label); }
+    function part(title, text) { return el("section", { class: "way" }, el("div", {}, el("h3", {}, title), text && el("p", { class: "muted" }, text)), el("div", { class: "row" }, [].slice.call(arguments, 2))); }
+    var from = el("input", { type: "date", value: today, min: today, "aria-label": "First day off" }), to = el("input", { type: "date", value: E.addDays(today, 1), min: today, "aria-label": "Last day off" });
+    fill("adjustBody", [
+      part("Something came up", "I am busy from now on.", act("15m", function () { interrupt(15); }), act("30m", function () { interrupt(30); }), act("1h", function () { interrupt(60); }), act("2h", function () { interrupt(120); }), act("Rest of today", function () { interrupt("rest"); })),
+      part("I can do less today", "The rest moves to the next days.", act("Half as much", lighterDay), act("Nothing more today", function () { takeDayOff(today); })),
+      part("I have more time", "Later work moves forward.", act("30m", function () { extraTime(30); }), act("1h", function () { extraTime(60); }), act("2h", function () { extraTime(120); })),
+      part("Days off", "For a trip, an illness or a rest.", act("Tomorrow", function () { takeDayOff(E.addDays(today, 1)); }), from, el("span", {}, "to"), to, act("Take these days off", function () { if (from.value && to.value) takeDaysOff(from.value, to.value); })),
+      part("Plan the rest again", "From this moment on, with what is still open.", act("Plan again", doReplan)),
+      A.late(state).length > 0 && part("Due dates no longer fit", "See the ways out before you choose.", act("Show me", openReplan))
+    ].filter(Boolean));
+    show("adjustDialog");
   }
   function takeDayOff(date) {
     var today = date === todayISO();
@@ -628,10 +799,10 @@
     }
   }
 
-  function banner(kind, text, label, action, label2, action2) {
+  function banner(kind, text, label, action, label2, action2, label3, action3) {
     return el("div", { class: "note-box " + kind }, el("span", {}, text),
       label && el("div", { class: "note-actions" }, el("button", { class: "btn btn-sm btn-primary", onclick: action }, label),
-        label2 && el("button", { class: "btn btn-sm", onclick: action2 }, label2)));
+        label2 && el("button", { class: "btn btn-sm", onclick: action2 }, label2), label3 && el("button", { class: "btn btn-sm", onclick: action3 }, label3)));
   }
   function doReplan() {
     undoable("Schedule updated", function () {
@@ -639,12 +810,17 @@
       replan({ leaveMissed: false });
     });
   }
-  function didMissed() {
-    undoable("Marked as done", function () { E.missedSlots(state.schedule, todayISO(), nowMin()).forEach(function (s) { setDone(s, true); }); });
-  }
 
   // --- A new day: what was left open moves on by itself ---
-  var carried = []; // sessions that were moved on since the app was opened, in case they had been done after all
+  var UNTICKED_KEY = "time_planner_unticked", GRACE = 60; // minutes after its end until a session that was not ticked moves on
+  var carried = []; // sessions that moved on because nobody ticked them, until the user has said how they went. Kept over a reload
+  function readCarried() {
+    try {
+      var x = JSON.parse(localStorage.getItem(UNTICKED_KEY));
+      carried = x && x.plan === state.planId ? x.list.filter(function (c) { return c && c.date >= E.addDays(todayISO(), -7) && taskOf(c); }) : [];
+    } catch (e) { carried = []; }
+  }
+  function keepCarried() { try { localStorage.setItem(UNTICKED_KEY, JSON.stringify({ plan: state.planId, list: carried })); } catch (e) {} }
   /** With sync set up, wait until this device has seen the latest plan: adapting an old copy could undo work done elsewhere. */
   function syncBehind() {
     try { if (!localStorage.getItem(SYNC_CFG_KEY)) return false; } catch (e) { return false; }
@@ -652,13 +828,20 @@
   }
   function newDay() {
     if (!state.rules.learn || !state.rules.auto || syncBehind() || typing() || document.querySelector("dialog[open]")) return;
-    var today = todayISO(), closed = A.closeDays(state, today, nowMin());
-    if (closed.changed) replan();
+    var today = todayISO(), closed = A.closeDays(state, today, nowMin()), go = {}, was = {};
+    state.schedule.forEach(function (d) { d.slots.forEach(function (s) { was[s.id] = d.date; }); });
+    // Earlier today: after an hour nobody ticks it any more, so its work gets a new time while there is still some day left
+    var slipped = E.missedSlots(state.schedule, today, nowMin() - GRACE).filter(function (s) { return s.itemId && !closed.missed.some(function (m) { return m.id === s.id; }); });
+    slipped = slipped.map(function (s) { go[s.id] = true; E.release(s); return Object.assign({}, s, { date: was[s.id] }); });
+    closed.missed = closed.missed.concat(slipped);
+    if (slipped.length) closed.changed = true;
+    if (closed.changed) replan({ go: go });
     keepDay();
     var opened = A.openDay(state, today);
     if (opened || closed.changed) {
       followDates();
       carried = carried.filter(function (c) { return !closed.missed.some(function (m) { return m.id === c.id; }); }).concat(closed.missed);
+      keepCarried();
       changed();
     }
   }
@@ -686,19 +869,53 @@
         });
       });
   }
-  function didCarried() {
-    var list = carried;
-    carried = [];
-    undoable("Marked as done", function () {
-      list.forEach(function (s) {
-        var slot = Object.assign({}, s, { id: S.uid("e"), pinned: false, wish: null });
-        delete slot.date;
+  /** Sessions that are over and not ticked: those still in their place, and those whose work has moved on. */
+  function unticked() {
+    var today = todayISO(), out = [];
+    var over = E.missedSlots(state.schedule, today, nowMin()).filter(function (s) { return s.itemId; });
+    state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (over.indexOf(s) !== -1) out.push(Object.assign({}, s, { date: d.date, here: true })); }); });
+    return carried.concat(out);
+  }
+  /** The user says how sessions went. part: 1 all of it, 0 nothing, or in between. What is left is planned again at once. */
+  function settleMissed(list, part) {
+    var go = {}, before = carried, ids = list.map(function (c) { return c.id; });
+    carried = carried.filter(function (c) { return ids.indexOf(c.id) === -1; });
+    keepCarried();
+    if (!part && list.every(function (c) { return !c.here; })) return renderBanners(); // it has a new time already
+    undoable("", function () {
+      list.forEach(function (c) {
+        var f = c.here && findSlot(c.id), slot;
+        if (!part) { if (f) { E.release(f.slot); go[c.id] = true; } return; }
+        if (f) slot = f.slot;
+        else {
+          slot = Object.assign({}, c, { id: S.uid("e"), pinned: false, wish: null });
+          delete slot.date; delete slot.here;
+        }
+        if (part < 1) A.partly(slot, part);
         setDone(slot, true);
-        addSlot(s.date, slot);
-        if (state.history[s.date]) state.history[s.date].done += s.dur;
+        if (f) return;
+        addSlot(c.date, slot);
+        if (state.history[c.date] && state.history[c.date].closed) state.history[c.date].done += slot.dur;
       });
-      replan();
+      replan({ go: go });
+      return part === 1 ? "Marked as done" : (part ? "Noted. " : "") + (list.length === 1 ? restGoes(list[0].itemId).replace("The rest is", part ? "The rest is" : "It is") : "The work is planned again");
     });
+    if (before.length !== carried.length) keepCarried();
+  }
+  /** One question about everything that was not ticked. Unanswered, nothing is lost: the work has moved on by itself. */
+  function renderCheckIn() {
+    var list = unticked(), today = todayISO(), names = trackNames();
+    fill("checkIn", !list.length ? [] : [el("section", { class: "card check-in", "aria-label": "Sessions to confirm" },
+      el("div", { class: "card-head" }, el("h2", {}, list.length === 1 ? "How did it go?" : "How did these go?"),
+        list.length > 1 && el("div", { class: "row" }, el("button", { class: "btn btn-sm", onclick: function () { settleMissed(list, 1); } }, "All done"), el("button", { class: "btn btn-sm", onclick: function () { settleMissed(list, 0); } }, "None done"))),
+      list.slice(0, 4).map(function (c) {
+        var next = !c.here && nextTime(c.itemId);
+        return el("div", { class: "check-row " + colorOf(c, names) }, el("div", {}, el("strong", {}, c.title), el("div", { class: "muted" }, (c.date === today ? "Today" : prettyDate(c.date)) + ", " + range(c) + (next ? ". If not, it is planned " + next : ""))),
+          el("div", { class: "row" },
+            el("button", { class: "btn btn-sm btn-primary", "aria-label": "Done: " + c.title, onclick: function () { settleMissed([c], 1); } }, "Done"),
+            el("button", { class: "btn btn-sm", "aria-label": "Part of it: " + c.title, onclick: function () { askPart(c.title, function (part) { settleMissed([c], part); }); } }, "Part of it"),
+            el("button", { class: "btn btn-sm", "aria-label": "Not done: " + c.title, onclick: function () { settleMissed([c], 0); } }, "Not done")));
+      }), list.length > 4 && el("p", { class: "muted" }, "And " + (list.length - 4) + " more."))]);
   }
   // --- Replan: due dates that no longer fit, for example after a change of hours (the ways out are in adapt.js) ---
   function takeWay(way, message) {
@@ -713,11 +930,16 @@
     if (way) takeWay(way, "“" + item.title + "” goes first and finishes in time"); else toast("Even done first it would be late. Replan shows what else is possible");
   }
   /** One notice for all missed dates: they mostly have one cause, and one answer. */
+  /** Hands the due dates over to the app, now and for later. */
+  function handDates() {
+    undoable("Due dates now follow the work by themselves. Real deadlines stay", function () { state.rules.autoDates = true; followDates(); });
+  }
   function lateBanner(late) {
+    var byItself = state.rules.learn && !state.rules.autoDates && "Always adjust the dates for me";
     var x = late[0], days = Math.max.apply(null, late.map(function (y) { return dayDiff(y.due, y.finish); }));
     var entry = (x.story ? state.stories : state.queue).find(function (y) { return y.id === x.id; }), one = (x.story ? "Story “" : "“") + x.title + "” is due " + prettyDate(x.due) + " but finishes " + prettyDate(x.finish) + ".";
-    if (late.length === 1) return banner("warn", one, "Replan", openReplan, entry.priority !== "high" && "Do it first", function () { doFirst(x); });
-    return banner("warn", late.length + " due dates no longer fit your hours, by up to " + days + (days === 1 ? " day" : " days") + ". The first: " + one, "Replan", openReplan);
+    if (late.length === 1) return banner("warn", one, "Replan", openReplan, entry.priority !== "high" && "Do it first", function () { doFirst(x); }, byItself, handDates);
+    return banner("warn", late.length + " due dates no longer fit your hours, by up to " + days + (days === 1 ? " day" : " days") + ". The first: " + one, "Replan", openReplan, byItself, handDates);
   }
   function dayDiff(a, b) { return Math.round((E.isoToDate(b) - E.isoToDate(a)) / 864e5); }
 
@@ -725,7 +947,7 @@
   function openReplan() {
     fixedDates = A.firm(state); // id: true for real deadlines, false for one that was ticked again
     closerDates = false;
-    $("replanDialog").showModal();
+    show("replanDialog");
     renderReplan();
   }
   /** Works out each way one after the other, so that the window stays usable on a slow phone. */
@@ -781,19 +1003,21 @@
       return !state.schedule.some(function (d) { return d.date === c.date && d.slots.some(function (s) { return s.done && s.id === c.id; }); });
     });
     var box = $("banners"), out = [];
+    if (unsaved) out.push(banner("warn", "Your last changes are not saved: this browser's storage is full or blocked. Keep the app open and save a copy.", "Try again", function () { persist(); if (unsaved) toast("Still not possible"); }, "Save a copy", actions.exportJson));
+    broken.forEach(function (id) {
+      var name = (lib.index().plans[id] || {}).name || "A plan";
+      out.push(banner("warn", "“" + name + "” is damaged on this device and could not be opened. Nothing was deleted.", "Bring back the last good version", function () { recover(id); }, "Save the damaged file", function () { download("damaged-plan.txt", "text/plain", localStorage.getItem(lib.key(id)) || ""); }));
+    });
     if (filesState.state === "paused") out.push(banner("warn", "Saving your plans to the folder “" + filesState.folder + "” is paused until you allow it again.", "Continue saving", resumeFiles));
     if (filesState.state === "error") out.push(banner("warn", "Your plans could not be saved to the folder “" + filesState.folder + "”: " + filesState.message, "Try again", resumeFiles));
     if (unsettled.length && !state.apart) out.push(banner("", "Your plans have different settings: " + unsettled.join(", ") + ". Which ones should count for all of them?", "Choose", actions.plans));
-    var missed = E.missedSlots(state.schedule, todayISO(), nowMin()).length;
     if (state.dirty) out.push(banner("", "Your tasks or availability changed. Update the schedule to match.", "Update schedule", doReplan));
-    else if (missed) out.push(banner("warn", missed + (missed === 1 ? " session was" : " sessions were") + " missed. Move the work to your next free time?", "Reschedule", doReplan, missed === 1 ? "I did it" : "I did them", didMissed));
-    if (carried.length) out.push(banner("", carried.length + (carried.length === 1 ? " session was" : " sessions were") + " not ticked off on " + prettyDate(carried[carried.length - 1].date) + (carried[0].date === carried[carried.length - 1].date ? "" : " and before") + ", so the work moved ahead.",
-      "OK", function () { carried = []; renderBanners(); }, carried.length === 1 ? "I did it" : "I did them", didCarried));
+    renderCheckIn();
     if (followed.length) out.push(followedBanner());
     var late = A.late(state);
     if (late.length) out.push(lateBanner(late));
     if (unscheduled.length) {
-      out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ". Add availability in Planner."));
+      out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ".", "Add free time", function () { switchTab("planner"); switchPart("times"); }, "Change the tasks", function () { switchTab("planner"); switchPart("tasks"); }));
     }
     var week = lastWeekBanner();
     if (week) out.push(week);
@@ -936,7 +1160,7 @@
     var praying = E.prayerClash(date, now, 1, state.rules);
     if (praying) return say("Now until " + E.fmtTime(praying.end), praying.name, true);
     var s = slots.find(function (x) { return !x.done && x.at <= now && now < x.at + x.dur; });
-    if (s && taskOf(s)) return say("Now until " + E.fmtTime(s.at + s.dur), s.title, true, button("Done", function () { finishSlot(s.id); }, true), button("15 more minutes", function () { moreTime(s.id, 15); }), button("Not today", function () { postponeSlot(s.id); }));
+    if (s && taskOf(s)) return say("Now until " + E.fmtTime(s.at + s.dur), s.title, true, button("Done", function () { finishSlot(s.id); }, true), button("Part of it", function () { askPart(s.title, function (part) { finishPart(s.id, part); }); }), button("15 more minutes", function () { moreTime(s.id, 15); }), button("Not today", function () { postponeSlot(s.id); }));
     if (s) return say("Now until " + E.fmtTime(s.at + s.dur), s.title, true);
     var r = timed.find(function (x) { return !x.done && x.start <= now && now < x.end; });
     if (r) return say("Now until " + E.fmtTime(r.end), r.routine.title, true, button("Done", function () { setRoutine(r.routine, r.date, 1); }, true), button("Skip today", function () { setRoutine(r.routine, r.date, -1); }));
@@ -1012,7 +1236,7 @@
   var REASONS = ["Bored", "Stressed", "Tired", "Angry", "With others"];
   function habitOf(id) { return state.rules.habits.find(function (h) { return h.id === id; }); }
   function clockTime(e) { return prettyDate(e.date) + " at " + E.fmtTime(e.t); }
-  function times(n) { return n + (n === 1 ? " time" : " times"); }
+  function times(n, what) { return n + " " + (what || "time") + (n === 1 ? "" : "s"); }
   /** The time since the last one, as a big number. */
   function counter(mins) {
     var words = H.span(mins).split(" ");
@@ -1102,7 +1326,7 @@
     $("habitLimit").value = h.limit;
     $("habitPer").value = h.per;
     $("habitDelete").hidden = !id;
-    $("habitDialog").showModal();
+    show("habitDialog");
   }
   /** A day and time from a form, never later than now. */
   function pastTime(date, time) {
@@ -1128,7 +1352,7 @@
     $("slipWhy").value = e.why;
     $("slipDelete").hidden = !id;
     fill("slipReasons", H.reasons(h, REASONS).map(function (w) { return el("button", { type: "button", class: "btn btn-sm", onclick: function () { $("slipWhy").value = w; } }, w); }));
-    $("slipDialog").showModal();
+    show("slipDialog");
   }
   $("slipForm").addEventListener("submit", function (e) {
     var how = e.submitter ? e.submitter.value : "save", h = habitOf(slipEdit.habit), id = slipEdit.id, when = pastTime("slipDate", "slipTime"), why = $("slipWhy").value.trim();
@@ -1157,7 +1381,7 @@
     $("routineLink").value = x.link;
     $("routineNote").value = x.note;
     routineFields();
-    $("routineDialog").showModal();
+    show("routineDialog");
   }
   function routineFields() {
     var repeat = $("routineRepeat").value, when = $("routineWhen").value;
@@ -1220,7 +1444,7 @@
       el("button", { class: "btn", onclick: close(function () { openRoutine(r); }) }, "Edit routine"),
       el("button", { class: "btn", onclick: close(function () {}) }, "Close")
     ].filter(Boolean));
-    $("routineDayDialog").showModal();
+    show("routineDayDialog");
   }
 
   // --- Suggestions and what was learned ---
@@ -1435,6 +1659,9 @@
     var input = el("input", { type: type, value: show(), "aria-label": label, placeholder: opts.placeholder, class: opts.class,
       min: opts.min, max: opts.max, step: opts.step, onchange: function () {
         var v = input.value;
+        var wrong = opts.duration && v.trim() && v.trim() !== "0" && !isLength(v);
+        input.setCustomValidity(wrong ? LENGTH : "");
+        if (wrong) return input.reportValidity(); // what was typed stays, and nothing changes
         if (opts.duration) v = v.trim() === "0" ? 0 : E.parseDuration(v, obj[key]);
         else if (type === "number") {
           v = parseFloat(v);
@@ -1653,7 +1880,7 @@
     $("dayBudget").value = E.fmtDuration(p.budget);
     $("dayUsual").hidden = !changed;
     $("dayOff").hidden = !p.on;
-    $("dayDialog").showModal();
+    show("dayDialog");
   }
   $("dayForm").addEventListener("submit", function (e) {
     var action = e.submitter && e.submitter.value, iso = dayEdit;
@@ -1812,7 +2039,7 @@
   var wanted = null, orderRun = 0; // { ids, paused: { id: bool }, firm: { id: bool }, place: { id: where it stood }, changed }
   function openOrder() {
     startOrder();
-    $("orderDialog").showModal();
+    show("orderDialog");
     renderOrder();
   }
   function startOrder() {
@@ -1895,7 +2122,7 @@
   function saveOrder() {
     var out = O.arrange(state, wanted, clock()); // once more: another device may have changed something since
     $("orderDialog").close();
-    undoable("Saved" + (out.end ? ". The last session is on " + prettyDate(out.end) : ""), function () { O.apply(state, out); replan(); }, "changing the order");
+    undoable("Saved" + (out.end ? ". The last session is on " + prettyDate(out.end) : ""), function () { O.apply(state, out); replan(); }, "changing the order", { sure: true });
     renderPlanner();
   }
 
@@ -1973,7 +2200,7 @@
     $("storySteps").value = "";
     $("splitTotal").value = task ? E.fmtDuration(taskLeft(task)) : "";
     stepsTotal();
-    $("storyDialog").showModal();
+    show("storyDialog");
   }
   function taskDone(task) {
     return state.schedule.reduce(function (a, d) {
@@ -2100,7 +2327,7 @@
     $("groupField").hidden = !source.files;
     $("importTrack").value = $("importStory").value = "";
     renderPreview();
-    $("importDialog").showModal();
+    show("importDialog");
   }
   function renderPreview() {
     var have = {};
@@ -2200,7 +2427,7 @@
     state = next;
     seen = F.look(state);
     unscheduled = [];
-    carried = []; followed = [];
+    readCarried(); followed = [];
     if (cloud) cloud.fresh = false; // until the server has answered for this plan
     openDays = {}; openTasks = {}; openStories = {}; calStart = "";
     if (settle()) save(); else persist();
@@ -2211,6 +2438,21 @@
     share();
     keepDay();
     newDay();
+  }
+  /** A damaged plan: puts the newest version kept on this device in its place. */
+  function recover(id) {
+    kept.list(id).then(function (all) {
+      if (!all.length) return toast("There is no earlier version on this device. With sync, connect again to get it back; otherwise import a backup");
+      return kept.read(all[0].id).then(function (raw) {
+        var plan = S.normalize(raw, todayISO()), blank = S.isBlank(state) ? state.planId : "";
+        lib.write(plan);
+        files.save(plan);
+        broken = broken.filter(function (x) { return x !== id; });
+        if (!openPlan(id)) return;
+        if (blank && blank !== id) lib.forget(blank);
+        toast("“" + plan.rules.name + "” is back, as it was " + moment(all[0].at));
+      });
+    }).catch(function (err) { toast("Could not bring it back: " + err.message); });
   }
   function openPlan(id) {
     try {
@@ -2415,6 +2657,7 @@
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", showTheme);
 
   var actions = {
+    adjust: openAdjust, adjustClose: function () { $("adjustDialog").close(); },
     add: function () {
       var on = !$("tab-today").classList.contains("adding") || !$("tab-today").classList.contains("active");
       if (!$("tab-today").classList.contains("active")) switchTab("today");
@@ -2453,7 +2696,7 @@
     addLeave: function () { addPeriod("leave"); },
     addPeriod: function () { addPeriod("event"); },
     newPlan: function () {
-      undoable("Started a new plan", function () {
+      undoable("All tasks and goals cleared", function () {
         state.queue = []; state.stories = []; state.rules.categories = [];
         state.schedule.forEach(function (d) { d.slots = d.slots.filter(function (s) { return !s.itemId; }); }); // appointments are not part of a plan
         dropEmptyDays();
@@ -2467,7 +2710,7 @@
     filesChoose: function () { files.choose(allPlans).catch(filesFailed); },
     filesResume: resumeFiles,
     filesStop: function () { files.stop().catch(filesFailed); },
-    plans: function () { renderPlans(); $("plansDialog").showModal(); },
+    plans: function () { renderPlans(); show("plansDialog"); },
     closePlans: function () { $("plansDialog").close(); },
     print: function () { setView("list"); actions.expand(); switchTab("schedule"); window.print(); },
     connect: connectSync, pushNow: forcePush, pullNow: forcePull, disconnect: disconnectSync, versions: showVersions, setupCode: showSetupCode
@@ -2494,18 +2737,6 @@
     if (!item) return toast("Give the task a name");
     undoable("Added “" + item.title + "” (" + E.fmtDuration(item.min1x) + ")", function () { state.queue.push(item); replan(); });
     $("quickInput").value = "";
-  });
-  options($("interruptSelect"), [["", "Interruption…"], ["15", "Busy for 15 minutes"], ["30", "Busy for 30 minutes"], ["60", "Busy for 1 hour"], ["120", "Busy for 2 hours"], ["rest", "Busy for the rest of today"]], "");
-  $("interruptSelect").addEventListener("change", function () {
-    var v = this.value;
-    this.value = "";
-    if (v) interrupt(v === "rest" ? v : +v);
-  });
-  options($("extraSelect"), [["", "Extra time…"], ["30", "30 more minutes today"], ["60", "1 more hour today"], ["120", "2 more hours today"]], "");
-  $("extraSelect").addEventListener("change", function () {
-    var v = +this.value;
-    this.value = "";
-    if (v) extraTime(v);
   });
   $("taskFilter").addEventListener("input", renderPlanner);
   $("searchInput").addEventListener("input", renderSchedule);
@@ -2550,7 +2781,7 @@
       $("importReplace").className = same ? "btn btn-primary first" : "btn";
       $("importAddPlan").className = same ? "btn" : "btn btn-primary";
       $("plansDialog").close();
-      $("importPlanDialog").showModal();
+      show("importPlanDialog");
     }).catch(function (err) { toast("Could not import: " + err.message); });
   });
   var importing = null, importInto = "";
@@ -2579,7 +2810,7 @@
       seen = F.look(state, was); // ticks that the new contents lack were not taken back by the user, but the tasks were swapped
       settle();
       return message + (!keep ? "" : own === "all" ? ". Its settings count for all your plans" : (own ? ". Your " : ". Your settings, ") + "events and finished sessions are kept");
-    }, big || "putting other contents into it");
+    }, big || "putting other contents into it", { sure: true });
   }
 
   // --- Optional sync ---
@@ -2906,42 +3137,47 @@
     $("versionCloud").hidden = !(cloud && cloud.vault && cloud.ready);
     fill("cloudList", []);
     fill("versionList", [el("p", { class: "muted" }, "Loading…")]);
-    $("versionsDialog").showModal();
+    show("versionsDialog");
     renderVersions();
   }
   function renderVersions() {
     var id = state.planId;
     return kept.list(id).then(function (all) {
       if (id !== state.planId) return;
-      var own = all.filter(function (v) { return v.kind === "own"; }), auto = all.filter(function (v) { return v.kind !== "own"; });
+      function of(kinds) { return all.filter(function (v) { return kinds.indexOf(v.kind) !== -1; }); }
+      var own = of(["own"]), latest = of(["change", "edit"]), days = of(["day"]);
       function row(v) {
-        var name = v.kind === "own" ? v.title : v.kind === "day" ? "Start of " + prettyDate(v.date) : "Before " + v.title;
-        return versionRow(name, versionInfo(v), function () { return kept.read(v.id); }, v.kind === "own" && el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + name, onclick: function () {
+        var name = v.kind === "own" ? v.title : v.kind === "day" ? "Start of " + prettyDate(v.date) : v.kind === "edit" ? v.title : "Before " + v.title;
+        return versionRow(name, v.kind === "edit" ? moment(v.at) + (v.note ? ". " + v.note : "") : versionInfo(v), function () { return kept.read(v.id); }, v.kind === "own" && el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + name, onclick: function () {
           if (confirm("Delete the version “" + name + "”? This cannot be undone.")) kept.remove(v.id).then(renderVersions);
-        } }, "Delete"));
+        } }, "Delete"), v.kind === "edit");
       }
-      fill("versionList", [el("h3", {}, "Saved by you"), own.length ? el("div", {}, own.map(row)) : el("p", { class: "muted" }, "None yet. When the plan is as you want it, give it a name above and save it."),
-        el("h3", {}, "Kept by the app"), auto.length ? el("div", {}, auto.slice(0, 5).map(row)) : el("p", { class: "muted" }, "None yet."),
-        auto.length > 5 && lazy(el("details", {}, el("summary", {}, "Older ones (" + (auto.length - 5) + ")")), function () { return el("div", {}, auto.slice(5).map(row)); })].filter(Boolean));
+      function group(title, list, first, none) {
+        return [el("h3", {}, title), list.length ? el("div", {}, list.slice(0, first).map(row)) : el("p", { class: "muted" }, none),
+          list.length > first && lazy(el("details", {}, el("summary", {}, "Older ones (" + (list.length - first) + ")")), function () { return el("div", {}, list.slice(first).map(row)); })];
+      }
+      fill("versionList", group("What you changed", latest, 6, "Nothing yet. Every change appears here, with a way back.")
+        .concat(group("Saved by you", own, 20, "None yet. When the plan is as you want it, give it a name above and save it."), group("Each morning", days, 3, "None yet.")).filter(Boolean));
     }).catch(function (err) { fill("versionList", [el("p", { class: "muted" }, "This browser does not let the app keep versions: " + err.message)]); });
   }
   /** One version. "Look" first says what going back would change; only then it can be done. read: gives the plan, a promise. */
-  function versionRow(name, info, read, extra) {
+  function versionRow(name, info, read, extra, edit) {
     var says = el("div", { class: "version-says", role: "status" });
     return el("div", { class: "version-row" }, el("div", { class: "grow" }, el("strong", {}, name), info && el("div", {}, info)),
-      el("div", { class: "row" }, extra, el("button", { class: "btn btn-sm", "aria-label": "Look at " + name, onclick: function () {
+      el("div", { class: "row" }, extra, el("button", { class: "btn btn-sm", "aria-label": (edit ? "Go back to before: " : "Look at ") + name, onclick: function () {
         var id = state.planId;
         says.replaceChildren("Loading…");
         read().then(function (raw) {
           var plan = S.normalize(raw, todayISO());
-          says.replaceChildren(el("ul", {}, whatReturns(X.compare(state, plan)).map(function (t) { return el("li", {}, t); })),
-            el("button", { class: "btn btn-sm btn-primary", onclick: function () { if (id === state.planId) goBack(plan, name); } }, "Go back to this version"));
+          says.replaceChildren(el("ul", {}, whatReturns(X.compare(state, plan), edit || $("versionSettings").checked ? N.settings(state, plan) : []).concat(edit ? "What you changed after it goes back too. Finished work and events stay." : []).map(function (t) { return el("li", {}, t); })),
+            el("button", { class: "btn btn-sm btn-primary", onclick: function () { if (id === state.planId) goBack(plan, name, edit); } }, edit ? "Go back to before this" : "Go back to this version"));
         }).catch(function (err) { says.replaceChildren("Could not read it: " + err.message); });
-      } }, "Look")), says);
+      } }, edit ? "Go back…" : "Look")), says);
   }
   function some(list) { return list.slice(0, 3).join(", ") + (list.length > 3 ? " and " + (list.length - 3) + " more" : ""); }
-  function whatReturns(x) {
+  function whatReturns(x, settings) {
     var say = [];
+    if (settings.length) say.push("These settings go back: " + settings.join(", ").toLowerCase() + ".");
     if (x.order) say.push("The stories go back to the order they had.");
     if (x.dates) say.push(x.dates === 1 ? "1 due date changes back." : x.dates + " due dates change back.");
     if (x.aside) say.push(x.aside === 1 ? "1 story that is set aside now returns, or the other way round." : x.aside + " stories that are set aside now return, or the other way round.");
@@ -2950,13 +3186,13 @@
     return say.length ? say : ["The tasks, their order and their dates are the same as now."];
   }
   /** What belongs to the days since then stays: finished sessions and events (swapPlan), the record of the days, and newer notes. */
-  function goBack(plan, name) {
-    var own = !$("versionSettings").checked ? "" : state.apart ? "apart" : "all";
+  function goBack(plan, name, edit) {
+    var own = !edit && !$("versionSettings").checked ? "" : state.apart ? "apart" : "all";
     Object.keys(state.history).forEach(function (d) { plan.history[d] = S.clone(state.history[d]); });
     if (state.notesMt > plan.notesMt) { plan.notes = state.notes; plan.notesMt = state.notesMt; }
     plan.dirty = plan.dirty || plan.rules.auto;
     $("versionsDialog").close();
-    swapPlan(plan, "You are back at “" + name + "”", own, "going back to “" + name + "”");
+    swapPlan(plan, edit ? "The plan is as it was before “" + name + "”" : "You are back at “" + name + "”", own, "going back to “" + name + "”");
     renderPlanner();
   }
   $("versionForm").addEventListener("submit", function (e) {
@@ -2998,6 +3234,7 @@
     setSyncUI("On this device", "badge-info", "Not connected. Your plans are saved on this device only.");
   }
 
+  window.addEventListener("beforeunload", function (e) { if (unsaved) e.preventDefault(); });
   // iOS Safari suspends background tabs: push before going away, check the server on return.
   function flush() { shareNow(); if (pushTimer) push(); }
   var lastWake = 0;
@@ -3078,6 +3315,7 @@
       if (saved.cfg && saved.room) startSync(firebaseSync(saved.cfg, saved.room));
     }
   } catch (e) {}
+  readCarried();
   if (settle()) save(); else persist();
   renderAll();
   share();

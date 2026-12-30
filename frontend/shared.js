@@ -255,5 +255,5 @@ window.PlannerShared = (function () {
     });
   }
 
-  return { isShared: isShared, facts: facts, look: look, note: note, give: give, takeBack: takeBack, ahead: ahead, align: align, adopt: adopt, differences: differences, choose: choose };
+  return { isShared: isShared, text: text, facts: facts, look: look, note: note, give: give, takeBack: takeBack, ahead: ahead, align: align, adopt: adopt, differences: differences, choose: choose };
 })();

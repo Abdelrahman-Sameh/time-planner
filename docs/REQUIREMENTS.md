@@ -48,7 +48,12 @@ Text in `code` in the last column is the name of a test, or its beginning. "Brow
 | Nothing stays cut in two without reason | `join` | `work cut off a session the user moved comes back` |
 | No work disappears silently | `unscheduled` | `nothing is silently dropped` |
 | The app says where a session went, and why | `whereItWent()` | Browser |
-| Late changes are easy: interruption, extra time, not today, day off | `interrupt`, `extraTime`, `postponeSlot`, `takeDayOff` | `a day off moves placed sessions away` |
+| Late changes are easy, in one place: busy, less, more time, not today, days off | `openAdjust`, `lighterDay`, `takeDaysOff`, `postponeSlot` | `a day off moves placed sessions away`; browser |
+| Changing something without fear: see it first, undo it, or go back later | `conclude`, `ask`, `changes.js` | `changes: a change is measured before it is saved`, `changes: a change is called by its name`; browser |
+| Not everything gets finished: a part of a session counts, the rest is planned again | `partly`, `finishPart` | `changes: half of a session counts` |
+| Missed work sorts itself out, and one question asks how it went | `newDay`, `renderCheckIn`, `settleMissed` | `changes: missed work of this morning gets a new time today`; browser, with a reload |
+| The plan becomes lighter after hard days | `load` in `adapt.js` | `changes: three weak days in a row` |
+| Nothing is lost if the device refuses to save or a plan is damaged | `persist`, `recover` | Browser |
 
 ## Every day
 

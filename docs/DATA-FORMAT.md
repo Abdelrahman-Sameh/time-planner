@@ -253,6 +253,7 @@ To change the format: raise `VERSION`, add a step to `MIGRATIONS`, extend `norma
 | `time_planner_plans` | Index: `{ current, plans: { planId: { name, created, mt, deleted } } }`. Deleted plans stay as markers |
 | `time_planner_plan_PLANID` | One plan |
 | `time_planner_sun` | Sunrise and sunset, for the theme "dark after sunset" |
+| `time_planner_unticked` | Sessions that moved on because nobody ticked them, until the user says how they went: `{ plan, list }`. Only on this device |
 | `study_planner_theme` | `auto`, `light`, `dark` or `sun` |
 | `study_planner_view` | Last calendar view |
 | `study_planner_notify` | Notifications on this device |
@@ -261,7 +262,7 @@ To change the format: raise `VERSION`, add a step to `MIGRATIONS`, extend `norma
 
 The names `study_planner_…` are from the app's first name. Renaming them would lose settings.
 
-**Browser databases (IndexedDB):** `time-planner-files` holds the permission for the save folder. `time-planner-vault` holds the GitHub connection, with the key encrypted. `time-planner-versions` holds the earlier versions: a short entry each in `info`, the complete plan as text in `plan`. Per plan, 30 from before big changes, 30 from the start of a day, and all that the user named. None of them belongs in `localStorage`.
+**Browser databases (IndexedDB):** `time-planner-files` holds the permission for the save folder. `time-planner-vault` holds the GitHub connection, with the key encrypted. `time-planner-versions` holds the earlier versions: a short entry each in `info`, the complete plan as text in `plan`. Per plan, 30 from before big changes, 60 from before other changes, 30 from the start of a day, and all that the user named. None of them belongs in `localStorage`.
 
 **Offline copy of the app:** the cache `time-planner`, filled by `sw.js`.
 

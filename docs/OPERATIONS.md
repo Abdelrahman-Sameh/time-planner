@@ -57,8 +57,8 @@ First-time setup is in the [user guide](USER-GUIDE.md#sync-between-devices).
 | `planner-data` shows no new commit | The app saves only when a plan changes, about 5 seconds after the last edit. Publishing a new version of the app changes nothing there | Tick a session, wait for **Synced**, and look for a new "Update plan". The files are encrypted, so only the time tells you something |
 | Passcode lost | Nobody can reset it | Plans are still on the devices. Create a new empty repository and connect again |
 | Plan files have an old date | The browser wants permission again | **Settings → Save plans as files → Continue saving**, or choose the folder again |
-| A plan was changed or emptied by mistake | | **Undo**, or **Settings → Earlier versions of this plan**. On another device, or after clearing the browser: **Every save on GitHub** in the same window, if it syncs through GitHub |
-| The settings were spoiled | They are the same in all plans, so another plan does not help | **Settings → Earlier versions of this plan**, tick **Also bring back the settings of that time**. Or import a plan file and choose to use its settings in all plans |
+| A plan was changed or emptied by mistake | | **Undo**, or **Settings → Recent changes**. On another device, or after clearing the browser: **Every save on GitHub** in the same window, if it syncs through GitHub |
+| The settings were spoiled | They are the same in all plans, so another plan does not help | **Settings → Recent changes**, tick **Also bring back the settings of that time**. Or import a plan file and choose to use its settings in all plans |
 | One plan shows other hours than the rest | It is kept apart, or the question which settings count is still open | **Planner → Rules → This plan**, or **Choose** in the notice |
 | A plan was deleted by mistake | | Open the list of plans, then **Deleted plans**. Or import its file from the "Deleted plans" subfolder |
 | The app still looks old | The old page is still open | Close it completely and open it again |

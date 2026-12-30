@@ -273,6 +273,7 @@ window.PlannerEngine = (function () {
    * - Sessions the user has placed go to their wish, or to the nearest free time while something is in the way.
    * - Everything else is laid out from `opts.today` / `opts.nowMin` onwards.
    * opts.leaveMissed: today's sessions that are over but not ticked stay too, until the user decides about them.
+   * opts.go: { id: true } for those of them that are to be planned again.
    * opts.free: id of a session that is to be planned again, whatever its state.
    * opts.moved: id of the session the user is placing. If the planner has it there anyway, it is not pinned.
    * Returns { days, unscheduled: [{ id, title, mins }], id: what opts.moved is called now }.
@@ -432,7 +433,7 @@ window.PlannerEngine = (function () {
       var s = copy(o.slot);
       // Work finished in another plan or on another device can cover a session that looks missed here.
       if (over && !(s.wish && s.wish.own) && (credit[s.itemId] || 0) + s.credit > known[s.itemId].min1x + 5) return letGo(s);
-      if (over ? s.pinned || (opts.leaveMissed && current(o.date)) : s.at <= now && goesOn(o.date, s)) return keep(o.date, s);
+      if (over ? s.pinned || (opts.leaveMissed && current(o.date) && !(opts.go && opts.go[s.id])) : s.at <= now && goesOn(o.date, s)) return keep(o.date, s);
       if (s.pinned && !s.wish) s.wish = wishHere(o.date, s);
       if (s.pinned && s.at <= now && s.dur > s.wish.dur) s.wish.grown = { dur: s.dur, credit: s.credit }; // it is running, so it stays as it is
       if (s.wish && !over && s.wish.at + (s.wish.grown || s.wish).dur > clock(s.wish.date)) wishes.push(s); else letGo(s);

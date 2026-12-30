@@ -112,7 +112,7 @@ test("docs: buttons and sections are named as in the app", () => {
 });
 
 test("docs: the tests named in the requirements exist", () => {
-  const all = ["planner", "shared", "habits", "order", "review", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
+  const all = ["planner", "shared", "habits", "order", "changes", "review", "vault", "docs"].map((f) => read("tests/" + f + ".test.js")).join("\n");
   for (const line of read("docs/REQUIREMENTS.md").split("\n").filter((l) => /^\| (?!Requirement|-)/.test(l) && !l.startsWith("|---"))) {
     for (const [, name] of line.split("|")[3].matchAll(/`([^`]+)`/g)) assert.ok(all.includes('test("' + name), name);
   }

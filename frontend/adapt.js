@@ -33,25 +33,39 @@ window.PlannerAdapt = (function () {
 
   /**
    * How much of each weekday's planned time is realistic, 0.4 to 1. Two weak days in a row (under 60% done) make that
-   * weekday 20% lighter, and two good ones (90% or more) bring 20% back. Never more than the user asked for.
+   * weekday 20% lighter, and two good ones (90% or more) bring 20% back. Three working days in a row do the same for the whole
+   * week, so that a hard week is noticed within days. The lighter of the two counts. Never more than the user asked for.
    */
   function load(state) {
-    var f = [1, 1, 1, 1, 1, 1, 1], run = [0, 0, 0, 0, 0, 0, 0];
+    var f = [1, 1, 1, 1, 1, 1, 1], run = [0, 0, 0, 0, 0, 0, 0], all = 1, row = 0;
+    function step(v, dir) { return Math.round(clamp(v + dir * 0.2, 0.4, 1) * 10) / 10; }
     Object.keys(state.history).sort().forEach(function (iso) {
       var h = state.history[iso], wd = E.isoWeekday(iso);
       if (!h.closed || !(h.planned > 0)) return;
       var r = h.done / h.planned, dir = r < 0.6 ? -1 : r >= 0.9 ? 1 : 0;
       run[wd] = dir && Math.sign(run[wd]) === dir ? run[wd] + dir : dir;
+      row = dir && Math.sign(row) === dir ? row + dir : dir;
+      if (Math.abs(row) === 3) { all = step(all, dir); row = 0; }
       if (Math.abs(run[wd]) < 2) return;
-      f[wd] = Math.round(clamp(f[wd] + dir * 0.2, 0.4, 1) * 10) / 10;
+      f[wd] = step(f[wd], dir);
       run[wd] = 0;
     });
-    return f;
+    return f.map(function (x) { return Math.min(x, all); });
   }
 
   /** The rules to plan with: the user's own, plus what was learned. */
   function rules(state) {
     return state.rules.learn ? Object.assign({}, state.rules, { pace: pace(state), load: load(state) }) : state.rules;
+  }
+
+  /**
+   * Only a part of a session was finished: that part counts, and the rest of the work is open again. part: 0 to 1.
+   * spent: the minutes it took, if known. Otherwise the time counts in the same share, which says nothing about the pace.
+   */
+  function partly(slot, part, spent) {
+    slot.credit = Math.round(slot.credit * part * 100) / 100;
+    slot.dur = Math.max(5, Math.round(spent || slot.dur * part));
+    return slot;
   }
 
   // --- A new day ---
@@ -275,5 +289,5 @@ window.PlannerAdapt = (function () {
     }
   }
 
-  return { pace: pace, load: load, rules: rules, openDay: openDay, closeDays: closeDays, suggest: suggest, late: late, firm: firm, laid: laid, newDates: newDates, moreTime: moreTime, goFirst: goFirst, applyWay: applyWay };
+  return { pace: pace, load: load, rules: rules, partly: partly, openDay: openDay, closeDays: closeDays, suggest: suggest, late: late, firm: firm, laid: laid, newDates: newDates, moreTime: moreTime, goFirst: goFirst, applyWay: applyWay };
 })();

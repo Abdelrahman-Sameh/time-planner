@@ -50,10 +50,10 @@ To see a full example first, load [`examples/study-plan.json`](../examples/study
 |---|---|---|
 | Start of the day | Open **Today**. The large line says what is next | One look is enough |
 | During a session | Press **Done** when you finish, or **15 more minutes** if you need them | The app learns how long things really take |
-| Something comes up | **Interruption…**, or **Not today** in the session | The rest moves by itself |
-| More time than planned | **Extra time…** | Work moves forward |
+| You finished only a part | **Part of it**, then how much | That part counts, and the rest gets a new time |
+| The day changes | **Change today**: busy, less, more time, days off | The rest moves by itself |
 | A habit you want to stop happens | **It happened** | The days are counted, and a pattern shows |
-| End of the day | Tick what you forgot | Open work moves to the next free time |
+| You forgot to tick something | Answer **How did it go?** on Today | Without an answer the work gets a new time after an hour. Nothing is lost |
 | Start of the week | Read the notice about last week, press **See the week** | See what helped, and adjust |
 | Now and then | Read the **Suggestions** on Today | They only change something if you agree |
 | Once a month | Compare a prayer time with your mosque. Look at the date of your plan files or your last sync | Small errors stay small |
@@ -184,14 +184,27 @@ Tap it and change its time, or drag it in the day or week view. Before you save,
 
 | Situation | Press |
 |---|---|
-| Busy for a while | **Interruption…** on Today |
-| An hour more than planned | **Extra time…** on Today |
+| Busy for a while, or for the rest of the day | **Change today → Something came up** |
+| Tired, or less time | **Change today → I can do less today** |
+| More time than planned | **Change today → I have more time** |
+| A trip, an illness, a few days of rest | **Change today → Days off**: tomorrow, or from one day to another |
+| Only a part of a session is finished | **Part of it** on Today or in the session: a quarter, half, most or all of it |
 | Not this session today | **Not today** |
 | Finished earlier | **Finished now** in the session, or **Done** on Today |
-| No work on a day at all | Tap the day under "Your next two weeks", then **Take the day off** |
-| Missed something today | **Reschedule** in the notice, or **I did it** if you only forgot to tick it |
+| No work on one later day | Tap the day under "Your next two weeks", then **Take the day off** |
+| Missed something | Nothing. Or answer **How did it go?** with **Done**, **Part of it** or **Not done** |
 
-What is still open at the end of a day moves on by itself.
+**Missed work looks after itself.** An hour after a session ended without a tick, its work gets a new time: today if there is room, otherwise on the next days. The question stays on Today for a week, in case you did the work after all.
+
+**If the days get too full,** the app notices. After three days in a row with less than 60% done it plans 20% less a day, and more again after three good days. The same works for a single weekday. You can switch this off under **Planner → Rules**.
+
+### Changing something without fear
+
+- **You see it first.** A change that ends your plan a week later, misses a due date or deletes several things opens a window: what would be deleted, the new last day, and how many sessions move. Nothing is saved until you press **Save the change**.
+- **Undo** appears after every other change.
+- **Settings → Recent changes** lists every change, also after a restart. **Go back…** first says what returns.
+- What you finished, and your events, always stay.
+- If a window closes by accident, **Open again** brings back what you typed.
 
 ### Changing the order of big goals
 
@@ -329,12 +342,14 @@ Every change is saved at once, in the browser of the device you are using. There
 
 ### Going back to an earlier version
 
-**Settings → Earlier versions of this plan** protects you from decisions that turn out wrong. The app keeps the plan by itself:
+**Settings → Recent changes** protects you from decisions that turn out wrong. The app keeps the plan by itself:
 
-- at the start of each day you open it, and
-- before each big change: a new order, replanning, deleting a story, importing into the plan, or going back itself.
+- before every change you make, with its name and what it did, and
+- at the start of each day you open it.
 
-When you are happy with the plan, give it a name and press **Save this version**. Such a version stays until you delete it. Of the others, the last 30 of each kind are kept.
+**Go back…** beside a change restores the plan and its settings from before it. What you changed after it goes back too.
+
+When you are happy with the plan, give it a name and press **Save this version**. Such a version stays until you delete it. Of the others, the last 60 changes, the last 30 big ones and the last 30 mornings are kept.
 
 **Look** says what would come back and what would go. **Go back to this version** brings its tasks, their order and their dates. Your events and finished sessions stay, and the plan you leave is kept too. The settings, such as your hours, change only if you tick **Also bring back the settings of that time, in all plans**.
 
@@ -356,7 +371,7 @@ There are two ways, both free. GitHub is recommended: your plans are encrypted, 
 |---|---|---|
 | Who can read the plans | Only someone with your passcode | Anyone who knows your project and room ID |
 | Changes arrive | Within about 30 seconds | Almost at once |
-| Earlier versions | Every save, under **Settings → Earlier versions of this plan** | None |
+| Earlier versions | Every save, under **Settings → Recent changes** | None |
 | Upkeep | A new key when the old one expires | None |
 
 **The first device**
@@ -428,7 +443,7 @@ If it does not connect: check that the database was created (not just the projec
 
 **The schedule does not change when I change something.** Switch on **Update the schedule as soon as something changes** in **Planner → Rules**. Plans from very old versions start without it and show a button instead.
 
-**I changed something by mistake.** Use **Undo**. Later: **Settings → Earlier versions of this plan**. See [Going back to an earlier version](#going-back-to-an-earlier-version).
+**I changed something by mistake.** Use **Undo**. Later: **Settings → Recent changes**. See [Going back to an earlier version](#going-back-to-an-earlier-version).
 
 **Can I replace one course with another?** Yes, without losing the first one. See [Changing the order of big goals](#changing-the-order-of-big-goals).
 

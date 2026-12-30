@@ -6,6 +6,10 @@ The date is the day a decision was first written down.
 
 | Since | Decision | Why |
 |---|---|---|
+| 2026-12-30 | A change that goes far is shown before it is saved; every other change can be undone and is listed | The owner was afraid to change anything, and rightly: one field could move 189 of 201 sessions, without a word or an Undo. |
+| 2026-12-30 | Missed work gets a new time after an hour, not at the end of the day | Whoever relies on the plan must not have to repair it. The question how it went stays, so work that was done after all is not lost. |
+| 2026-12-30 | A part of a session counts with the same share of its time | It says nothing about the pace, so stopping early does not teach the app that work goes faster or slower. |
+| 2026-12-30 | Three weak days in a row make every day lighter | The rule for single weekdays needed two weeks to notice a hard time. |
 | 2026-12-29 | Neutral black instead of blue-grey, in three clear steps | The owner found the dark theme dull. Without a tint, subjects and the amber "now" stand out more. Not pure black: white text on it seems to glow, and cards could not be told apart. |
 | 2026-12-29 | One card for now and the day, with names | The sky was large and bright, but said nothing in words. Now it is a slim line with the prayers over it and the sessions under it by name. A tap opens a session. |
 | 2026-12-29 | Notices and special days are marked by a dot or amber text, not by a coloured box | A little amber on dark grey turns brown. |

@@ -64,6 +64,7 @@
   <div id="banners" class="no-print"></div>
 
   <section id="tab-today" class="panel active">
+    <div id="checkIn" class="no-print"></div>
     <div id="weekStrip" class="week-strip no-print" role="group" aria-label="Days of this week"></div>
     <div id="todayTop"></div>
     <div class="today">
@@ -75,8 +76,7 @@
         <details class="more hint"><summary>What can I type?</summary><div class="muted">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code>. Repeating: <code>every day at 18:00</code>, <code>every fri</code>, <code>3x a week</code>, <code>every month on 1</code>, <code>daily after fajr</code></div></details>
         <div class="quick-actions">
           <button class="btn btn-sm" data-action="newEvent">Add event</button>
-          <select id="interruptSelect" aria-label="Something came up"></select>
-          <select id="extraSelect" aria-label="I have extra time today"></select>
+          <button class="btn btn-sm" data-action="adjust">Change today</button>
         </div>
       </div>
       <div id="todayContent"></div>
@@ -284,7 +284,7 @@
     <div class="card">
       <h2>Go back</h2>
       <p class="muted">The app keeps this plan as it was each morning and before every big change. Save a version yourself when you are happy with it, and it stays until you delete it.</p>
-      <div class="row"><button class="btn btn-primary" data-action="versions">Earlier versions of this plan</button></div>
+      <div class="row"><button class="btn btn-primary" data-action="versions">Recent changes</button></div>
     </div>
     <div class="card">
       <h2>Save plans as files</h2>
@@ -399,11 +399,46 @@
     <div class="row dialog-actions">
       <button class="btn btn-primary" value="save">Save</button>
       <button class="btn" value="finish" id="slotFinish" formnovalidate>Finished now</button>
+      <button class="btn" value="part" id="slotPart" formnovalidate>Part of it</button>
       <button class="btn" value="postpone" id="slotPostpone" formnovalidate>Not today</button>
       <button class="btn btn-danger" value="remove" id="slotRemove" formnovalidate>Remove</button>
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="askDialog">
+  <form id="askForm" method="dialog">
+    <h2 tabindex="-1" autofocus>If you save this</h2>
+    <p id="askWhat" class="muted"></p>
+    <dl id="askFacts" class="facts"></dl>
+    <p class="muted">Nothing has changed yet. If you save it, you can still go back at any time under Recent changes.</p>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save the change</button>
+      <button class="btn" value="cancel">Keep it as it was</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="partDialog">
+  <form id="partForm" method="dialog">
+    <h2 id="partHeading" tabindex="-1" autofocus></h2>
+    <p class="muted">What you finished counts. The rest is planned again by itself.</p>
+    <div class="choices" role="group" aria-label="How much of it is finished">
+      <button class="btn" value="0.25">A quarter</button>
+      <button class="btn" value="0.5">Half</button>
+      <button class="btn" value="0.75">Most of it</button>
+      <button class="btn" value="1">All of it</button>
+    </div>
+    <div class="row dialog-actions"><button class="btn" value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="adjustDialog">
+  <h2 tabindex="-1" autofocus>Change today</h2>
+  <p class="muted">Say what happened. The plan adjusts by itself, no work is lost, and you can undo it.</p>
+  <div id="adjustBody"></div>
+  <div class="row dialog-actions"><button class="btn" data-action="adjustClose">Close</button></div>
 </dialog>
 
 <dialog id="routineDialog">
@@ -504,12 +539,12 @@
 </dialog>
 
 <dialog id="versionsDialog">
-  <h2 tabindex="-1" autofocus>Earlier versions</h2>
-  <p class="muted">Going back brings the tasks, their order and their dates of that version. Your events and finished sessions stay. The plan as it is now is kept too, so you can always return.</p>
+  <h2 tabindex="-1" autofocus>Recent changes</h2>
+  <p class="muted">You can go back to any of these. You first see what that changes. Finished sessions and events always stay, and so does a copy of the plan as it is now.</p>
   <form id="versionForm" class="row"><input type="text" id="versionName" class="grow" aria-label="Name for this version" placeholder="Name, e.g. Good plan" autocomplete="off" /><button class="btn btn-primary">Save this version</button></form>
   <div id="versionList"></div>
   <details id="versionCloud" hidden><summary>Every save on GitHub</summary><div id="cloudList"></div></details>
-  <label class="check"><input type="checkbox" id="versionSettings" /> Also bring back the settings of that time, in all plans</label>
+  <label class="check"><input type="checkbox" id="versionSettings" /> For a saved version or a morning: also bring back the settings of that time, in all plans</label>
   <div class="row dialog-actions"><button class="btn" data-action="versionsClose">Close</button></div>
 </dialog>
 
@@ -583,6 +618,7 @@
 <script src="frontend/adapt.js"></script>
 <script src="frontend/order.js"></script>
 <script src="frontend/versions.js"></script>
+<script src="frontend/changes.js"></script>
 <script src="frontend/review.js"></script>
 <script src="frontend/library.js"></script>
 <script src="frontend/autosave.js"></script>

@@ -25,6 +25,9 @@ Where to find what, and where to change it. How the parts connect is in [ARCHITE
 | A kind of material to import | `KINDS` in `importer.js`, and a symbol `k-NAME` in `index.html` |
 | The Today screen | `renderToday`, `dayCard` with `nowLine` and `skyStrip`, `renderWeekStrip` in `app.js` |
 | Day, week and month views | `calendar.js`; the list is `renderSchedule` in `app.js` |
+| What is shown before a change is saved, and when | `effect` and `big` in `changes.js`; `conclude` and `ask` in `app.js` |
+| Missed or half-finished sessions | `newDay`, `renderCheckIn`, `settleMissed` and `finishPart` in `app.js`; `partly` in `adapt.js` |
+| The window Change today | `openAdjust` in `app.js` |
 | The weekly review and its notice | `review.js` counts; `renderReview` and `lastWeekBanner` in `app.js` show it |
 | Colours, light and dark | Variables at the top of `styles.css`; the choice in `theme.js`; how they were made in [DECISIONS](DECISIONS.md#how-the-colours-were-made) |
 | How two devices are combined | `merge` in `store.js`, `receive` and `reconcile` in `app.js` |
@@ -163,6 +166,7 @@ Pure modules have no page and no storage, so they can be tested with Node.
 | Function | Does |
 |---|---|
 | `facts(state)` | Everything in a plan that has a mark: `{ key: value }` |
+| `text(x)` | The same text for the same content, to compare two values |
 | `isShared(key)` | True for what all plans share, false for tasks and stories |
 | `look(state, was)`, `note(seen, state, now)` | Remember a plan; later mark what the user changed since |
 | `give(from, to, common)` | **Passes on what is newer.** The one rule behind sharing and syncing |
@@ -178,9 +182,10 @@ Pure modules have no page and no storage, so they can be tested with Node.
 
 | Function | Does |
 |---|---|
+| `partly(slot, part, spent)` | Only a part of a session was finished: that part counts |
 | `rules(state)` | **The rules to plan with:** the user's own plus what was learned |
 | `pace(state)` | Real time per category: from the last 12 of at least 5 finished sessions, 0.6 to 1.6 |
-| `load(state)` | Realistic share per weekday, 0.4 to 1. Two weak days in a row (under 60%) take 20% away, two good ones (90%) bring it back |
+| `load(state)` | Realistic share per weekday, 0.4 to 1. Two weak days in a row (under 60%) take 20% away, two good ones (90%) bring it back; three working days in a row do it for the whole week |
 | `openDay(state, today)`, `closeDays(state, today, nowMin)` | Remember what was planned; close past days and free their open work |
 | `suggest(state, today)` | `[{ key, text, label, apply }]` |
 | `late(state)` | Tasks and stories that end after their due date |
@@ -209,6 +214,17 @@ Pure modules have no page and no storage, so they can be tested with Node.
 |---|---|
 | `create(store)` | `list`, `keep`, `read`, `remove` and `tidy` for the versions on this device |
 | `compare(now, then)` | What going back would bring back and take away |
+
+### changes.js
+
+`window.PlannerChanges`, `N` in `app.js`. Pure.
+
+| Function | Does |
+|---|---|
+| `effect(before, after, today)` | What a change leads to: sessions that move, the last day before and after, due dates it misses, work it deletes |
+| `big(fx, all)` | Whether to show that before it is saved |
+| `name(before, after)` | What changed, in a few words |
+| `settings(now, then)` | The settings that differ, by name |
 
 ### review.js
 
@@ -276,11 +292,11 @@ Everything on the page. Exposes nothing. In this order:
 | Part | Main functions |
 |---|---|
 | Helpers | `el`, `svg`, `icon`, `lazy`, `prettyDate` |
-| State | `readPlan`, `persist`, `save`, `changed`, `inputsChanged`, `undoable`, `dropUndo`, `replan`, `clock` |
-| Shared pieces | `colorOf`, `slotRow`, `setDone`, `finishSlot`, `postponeSlot`, `moreTime`, `moveTo`, `whereItWent` |
+| State | `readPlan`, `persist`, `save`, `changed`, `inputsChanged`, `undoable`, `safely`, `conclude`, `ask`, `dropUndo`, `replan`, `clock` |
+| Shared pieces | `colorOf`, `slotRow`, `show`, `setDone`, `finishSlot`, `finishPart`, `askPart`, `postponeSlot`, `moreTime`, `moveTo`, `whereItWent` |
 | Session dialog | `openSlot`, `newSlot`, `slotHint` |
-| Last-minute changes | `interrupt`, `extraTime`, `takeDayOff` |
-| Notices and a new day | `renderBanners`, `newDay` |
+| Last-minute changes | `openAdjust`, `interrupt`, `extraTime`, `lighterDay`, `takeDayOff`, `takeDaysOff` |
+| Notices and a new day | `renderBanners`, `newDay`, `renderCheckIn`, `settleMissed`, `recover` |
 | Due dates that no longer fit | `lateBanner`, `openReplan`, `renderReplan`, `takeWay` |
 | The order of the stories | `openOrder`, `reorder`, `moveStory`, `drawOrder`, `saveOrder`, `sortable` |
 | Earlier versions | `keepVersion`, `keepDay`, `showVersions`, `versionRow`, `goBack`, `renderDeleted` |

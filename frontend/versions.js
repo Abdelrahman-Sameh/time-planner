@@ -1,9 +1,10 @@
 /* Safe versions: complete copies of a plan on this device, to go back to after a decision that turned out wrong.
- * Three kinds: "own" was saved by the user and stays until they remove it; "change" was kept just before a big change; "day" is
+ * Four kinds: "own" was saved by the user and stays until they remove it; "change" was kept just before a big change, "edit" before
+ * any other; "day" is
  * the plan as it was when the app was first opened on a date. They lie in a database of their own, because plans are large and
  * localStorage is small and shared with other apps of the same address. They never leave the device. */
 window.PlannerVersions = (function () {
-  var KEEP = { change: 30, day: 30 }; // per plan; the oldest go first
+  var KEEP = { change: 30, day: 30, edit: 60 }; // per plan; the oldest go first
 
   /** The real store: a short entry per version for the list, and its plan as text, read only when it is needed. */
   function browserStore() {
@@ -49,14 +50,14 @@ window.PlannerVersions = (function () {
       list: list,
       /**
        * Keeps a copy. title: the user's name for it, or what was about to change. date: today. Returns its entry, or null when there
-       * was no need: one "day" for each date, and no "change" that is the same as the newest version.
+       * was no need: one "day" for each date, and no "change" that is the same as the newest version. note: what the change did.
        */
-      keep: function (state, kind, title, date, now) {
+      keep: function (state, kind, title, date, now, note) {
         var text = JSON.stringify(state), done = 0;
         state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.done && s.itemId) done++; }); });
         var x = {
           id: "v" + now.toString(36) + Math.random().toString(36).slice(2, 7), plan: state.planId, kind: kind, title: title, at: now, date: date, rev: state.rev,
-          planName: state.rules.name, tasks: state.queue.length, done: done, finish: finish(state)
+          planName: state.rules.name, tasks: state.queue.length, done: done, finish: finish(state), note: note || ""
         };
         return inLine(function () {
           return store.all().then(function (all) {
